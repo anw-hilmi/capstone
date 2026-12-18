@@ -19,13 +19,22 @@ app.use("/api/recaps", recapRoutes);
 app.use(errorMiddleware);
 
 const PORT = process.env.PORT || 3001;
-loadForecastModel()
-  .then(() => {
-    app.listen(PORT, () =>
-      console.log(`Server berjalan di http://localhost:${PORT}`),
-    );
-  })
-  .catch((err) => {
-    console.error("Gagal memuat model ONNX:", err);
-    process.exit(1);
-  });
+
+if (process.env.NODE_ENV !== "production") {
+  loadForecastModel()
+    .then(() => {
+      app.listen(PORT, () =>
+        console.log(`Server berjalan di http://localhost:${PORT}`),
+      );
+    })
+    .catch((err) => {
+      console.error("Gagal memuat model ONNX:", err);
+      process.exit(1);
+    });
+} else {
+  loadForecastModel().catch((err) =>
+    console.error("Gagal memuat model ONNX:", err),
+  );
+}
+
+export default app;
