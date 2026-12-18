@@ -4,7 +4,12 @@ function errorHandler(error, _req, res, _next) {
     : 500;
 
   if (statusCode >= 500) {
-    console.error("Unhandled API error:", error.name || "Error");
+    console.error(
+      "Unhandled API error:",
+      error.name,
+      error.message,
+      error.stack,
+    );
   }
 
   return res.status(statusCode).json({
