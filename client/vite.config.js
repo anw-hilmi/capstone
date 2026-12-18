@@ -11,7 +11,7 @@ export default defineConfig({
       registerType: "autoUpdate",
       includeAssets: ["192x192.png", "512x512.png"],
       manifest: {
-        name: "Capcinku - POS & Inventaris",
+        name: "Capcinku",
         short_name: "Capcinku",
         description: "Aplikasi Kasir (POS) dan Manajemen Stok Cincau Capcinku",
         theme_color: "#047857",
