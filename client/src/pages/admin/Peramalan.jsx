@@ -341,7 +341,6 @@ export default function Peramalan() {
               <input
                 id="forecast-date"
                 type="date"
-                min={tomorrowStr}
                 value={tanggal || tomorrowStr}
                 onChange={(e) =>
                   setForecastState((prev) => {
