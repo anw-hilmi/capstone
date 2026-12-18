@@ -1,46 +1,46 @@
-import express from 'express'
-import authenticate from '../middlewares/authenticate.js'
-import authorize, { ROLES } from '../middlewares/authorize.js'
-import validate from '../middlewares/validate.js'
-import { createTransactionController } from '../controllers/transaction.controller.js'
-import { createTransactionService } from '../services/transaction.service.js'
-import { createAuthService } from '../services/auth.service.js'
+import express from "express";
+import authenticate from "../middlewares/authenticate.js";
+import authorize, { ROLES } from "../middlewares/authorize.js";
+import validate from "../middlewares/validate.js";
+import { createTransactionController } from "../controllers/transaction.controller.js";
+import { createTransactionService } from "../services/transaction.service.js";
+import { createAuthService } from "../services/auth.service.js";
 import {
   createTransactionSchema,
   transactionIdParamsSchema,
   createTransactionRecapSchema,
   listTransactionsQuerySchema,
   listRecapsQuerySchema,
-} from '../validations/transaction.validation.js'
+} from "../validations/transaction.validation.js";
 
-let prismaDbPromise
+let prismaDbPromise;
 
 function getPrismaDb() {
   if (!prismaDbPromise) {
-    prismaDbPromise = import('../prisma/db.ts')
+    prismaDbPromise = import("../prisma/db.js")
       .then(({ db }) => db)
       .catch((error) => {
-        prismaDbPromise = undefined
-        throw error
-      })
+        prismaDbPromise = undefined;
+        throw error;
+      });
   }
 
-  return prismaDbPromise
+  return prismaDbPromise;
 }
 
 function createTransactionRouter(options = {}) {
-  const getDb = options.getDb || getPrismaDb
+  const getDb = options.getDb || getPrismaDb;
   const authService = createAuthService({
     getDb,
     getAccessSecret: options.getAccessSecret || (() => process.env.JWT_SECRET),
     getRefreshSecret:
       options.getRefreshSecret || (() => process.env.JWT_REFRESH_SECRET),
-  })
+  });
   const authenticateToken =
-    options.authenticateAccessToken || authService.authenticateAccessToken
-  const transactionService = createTransactionService({ getDb })
-  const controller = createTransactionController(transactionService)
-  const router = express.Router()
+    options.authenticateAccessToken || authService.authenticateAccessToken;
+  const transactionService = createTransactionService({ getDb });
+  const controller = createTransactionController(transactionService);
+  const router = express.Router();
 
   /**
    * @openapi
@@ -95,12 +95,12 @@ function createTransactionRouter(options = {}) {
    *               $ref: '#/components/schemas/ErrorResponse'
    */
   router.post(
-    '/',
+    "/",
     authenticate(authenticateToken),
     authorize([ROLES.USER]),
     validate(createTransactionSchema),
     controller.createTransaction,
-  )
+  );
 
   /**
    * @openapi
@@ -135,12 +135,12 @@ function createTransactionRouter(options = {}) {
    *               $ref: '#/components/schemas/TransactionListResponseDTO'
    */
   router.get(
-    '/',
+    "/",
     authenticate(authenticateToken),
     authorize([ROLES.USER, ROLES.ADMIN]),
-    validate(listTransactionsQuerySchema, 'query'),
+    validate(listTransactionsQuerySchema, "query"),
     controller.listTransactions,
-  )
+  );
 
   /**
    * @openapi
@@ -172,12 +172,12 @@ function createTransactionRouter(options = {}) {
    *               $ref: '#/components/schemas/TransactionRecapListResponseDTO'
    */
   router.get(
-    '/recaps',
+    "/recaps",
     authenticate(authenticateToken),
     authorize([ROLES.USER, ROLES.ADMIN]),
-    validate(listRecapsQuerySchema, 'query'),
+    validate(listRecapsQuerySchema, "query"),
     controller.listTransactionRecaps,
-  )
+  );
 
   /**
    * @openapi
@@ -207,12 +207,12 @@ function createTransactionRouter(options = {}) {
    *               $ref: '#/components/schemas/ErrorResponse'
    */
   router.get(
-    '/:transactionId/recap',
+    "/:transactionId/recap",
     authenticate(authenticateToken),
     authorize([ROLES.USER, ROLES.ADMIN]),
-    validate(transactionIdParamsSchema, 'params'),
+    validate(transactionIdParamsSchema, "params"),
     controller.getTransactionRecap,
-  )
+  );
 
   /**
    * @openapi
@@ -272,15 +272,15 @@ function createTransactionRouter(options = {}) {
    *               $ref: '#/components/schemas/ErrorResponse'
    */
   router.post(
-    '/:transactionId/recap',
+    "/:transactionId/recap",
     authenticate(authenticateToken),
     authorize([ROLES.USER]),
-    validate(transactionIdParamsSchema, 'params'),
+    validate(transactionIdParamsSchema, "params"),
     validate(createTransactionRecapSchema),
     controller.createTransactionRecap,
-  )
+  );
 
-  return router
+  return router;
 }
 
-export default createTransactionRouter
+export default createTransactionRouter;

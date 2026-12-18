@@ -1,10 +1,10 @@
-import express from 'express'
-import authenticate from '../middlewares/authenticate.js'
-import authorize, { ROLES } from '../middlewares/authorize.js'
-import validate from '../middlewares/validate.js'
-import { createInventoryController } from '../controllers/inventory.controller.js'
-import { createInventoryService } from '../services/inventory.service.js'
-import { createAuthService } from '../services/auth.service.js'
+import express from "express";
+import authenticate from "../middlewares/authenticate.js";
+import authorize, { ROLES } from "../middlewares/authorize.js";
+import validate from "../middlewares/validate.js";
+import { createInventoryController } from "../controllers/inventory.controller.js";
+import { createInventoryService } from "../services/inventory.service.js";
+import { createAuthService } from "../services/auth.service.js";
 import {
   createInventoryItemSchema,
   createProductSchema,
@@ -17,39 +17,38 @@ import {
   restoreWasteSchema,
   updateInventoryItemSchema,
   updateProductSchema,
-} from '../validations/inventory.validation.js'
+} from "../validations/inventory.validation.js";
 
-let prismaDbPromise
+let prismaDbPromise;
 
 function getPrismaDb() {
   if (!prismaDbPromise) {
-    prismaDbPromise = import('../prisma/db.ts')
+    prismaDbPromise = import("../prisma/db.js")
       .then(({ db }) => db)
       .catch((error) => {
-        prismaDbPromise = undefined
-        throw error
-      })
+        prismaDbPromise = undefined;
+        throw error;
+      });
   }
 
-  return prismaDbPromise
+  return prismaDbPromise;
 }
 
 function createInventoryRouter(options = {}) {
-  const getDb = options.getDb || getPrismaDb
+  const getDb = options.getDb || getPrismaDb;
   const authService = createAuthService({
     getDb,
     getAccessSecret: options.getAccessSecret || (() => process.env.JWT_SECRET),
     getRefreshSecret:
       options.getRefreshSecret || (() => process.env.JWT_REFRESH_SECRET),
-  })
+  });
   const authenticateToken =
-    options.authenticateAccessToken || authService.authenticateAccessToken
-  const controller = createInventoryController(createInventoryService({ getDb }))
-  const router = express.Router()
-  const protect = [
-    authenticate(authenticateToken),
-    authorize([ROLES.ADMIN]),
-  ]
+    options.authenticateAccessToken || authService.authenticateAccessToken;
+  const controller = createInventoryController(
+    createInventoryService({ getDb }),
+  );
+  const router = express.Router();
+  const protect = [authenticate(authenticateToken), authorize([ROLES.ADMIN])];
 
   /**
    * @openapi
@@ -67,7 +66,7 @@ function createInventoryRouter(options = {}) {
    *               $ref: '#/components/schemas/ProductListResponseDTO'
    *       403: { description: Hanya admin yang dapat mengakses inventaris }
    */
-  router.get('/products', ...protect, controller.listProducts)
+  router.get("/products", ...protect, controller.listProducts);
   /**
    * @openapi
    * /api/inventory/products:
@@ -92,11 +91,11 @@ function createInventoryRouter(options = {}) {
    *       404: { description: Bahan resep tidak ditemukan }
    */
   router.post(
-    '/products',
+    "/products",
     ...protect,
     validate(createProductSchema),
     controller.createProduct,
-  )
+  );
   /**
    * @openapi
    * /api/inventory/products/{productId}:
@@ -125,12 +124,12 @@ function createInventoryRouter(options = {}) {
    *       404: { description: Produk tidak ditemukan }
    */
   router.patch(
-    '/products/:productId',
+    "/products/:productId",
     ...protect,
-    validate(idParams('productId'), 'params'),
+    validate(idParams("productId"), "params"),
     validate(updateProductSchema),
     controller.updateProduct,
-  )
+  );
 
   /**
    * @openapi
@@ -147,7 +146,7 @@ function createInventoryRouter(options = {}) {
    *             schema:
    *               $ref: '#/components/schemas/InventoryItemListResponseDTO'
    */
-  router.get('/items', ...protect, controller.listInventoryItems)
+  router.get("/items", ...protect, controller.listInventoryItems);
   /**
    * @openapi
    * /api/inventory/items:
@@ -170,11 +169,11 @@ function createInventoryRouter(options = {}) {
    *               $ref: '#/components/schemas/InventoryItemResponseDTO'
    */
   router.post(
-    '/items',
+    "/items",
     ...protect,
     validate(createInventoryItemSchema),
     controller.createInventoryItem,
-  )
+  );
   /**
    * @openapi
    * /api/inventory/items/{inventoryItemId}:
@@ -203,12 +202,12 @@ function createInventoryRouter(options = {}) {
    *       404: { description: Bahan tidak ditemukan }
    */
   router.patch(
-    '/items/:inventoryItemId',
+    "/items/:inventoryItemId",
     ...protect,
-    validate(idParams('inventoryItemId'), 'params'),
+    validate(idParams("inventoryItemId"), "params"),
     validate(updateInventoryItemSchema),
     controller.updateInventoryItem,
-  )
+  );
   /**
    * @openapi
    * /api/inventory/items/{inventoryItemId}/restocks:
@@ -238,12 +237,12 @@ function createInventoryRouter(options = {}) {
    *       404: { description: Bahan tidak ditemukan }
    */
   router.post(
-    '/items/:inventoryItemId/restocks',
+    "/items/:inventoryItemId/restocks",
     ...protect,
-    validate(idParams('inventoryItemId'), 'params'),
+    validate(idParams("inventoryItemId"), "params"),
     validate(restockSchema),
     controller.restock,
-  )
+  );
 
   /**
    * @openapi
@@ -266,7 +265,7 @@ function createInventoryRouter(options = {}) {
    *             schema:
    *               $ref: '#/components/schemas/ErrorResponse'
    */
-  router.get('/expiry', ...protect, controller.getExpiryReport)
+  router.get("/expiry", ...protect, controller.getExpiryReport);
   /**
    * @openapi
    * /api/inventory/movements:
@@ -293,13 +292,13 @@ function createInventoryRouter(options = {}) {
    *               $ref: '#/components/schemas/StockMovementListResponseDTO'
    */
   router.get(
-    '/movements',
+    "/movements",
     ...protect,
-    validate(listMovementsSchema, 'query'),
+    validate(listMovementsSchema, "query"),
     controller.listMovements,
-  )
+  );
 
-/**
+  /**
    * @openapi
    * /api/inventory/batches/{id}:
    *   patch:
@@ -330,12 +329,12 @@ function createInventoryRouter(options = {}) {
    *       422: { description: Validasi input gagal }
    */
   router.patch(
-    '/batches/:id',
+    "/batches/:id",
     ...protect,
-    validate(idParams('id'), 'params'),
+    validate(idParams("id"), "params"),
     validate(editBatchSchema),
     controller.editBatch,
-  )
+  );
 
   /**
    * @openapi
@@ -366,12 +365,12 @@ function createInventoryRouter(options = {}) {
    *       409: { description: Jumlah melebihi stok batch }
    */
   router.post(
-    '/batches/:batchId/waste',
+    "/batches/:batchId/waste",
     ...protect,
-    validate(idParams('batchId'), 'params'),
+    validate(idParams("batchId"), "params"),
     validate(discardBatchSchema),
     controller.discardBatch,
-  )
+  );
 
   /**
    * @openapi
@@ -399,11 +398,11 @@ function createInventoryRouter(options = {}) {
    *               $ref: '#/components/schemas/WasteListResponseDTO'
    */
   router.get(
-    '/waste',
+    "/waste",
     ...protect,
-    validate(listWasteSchema, 'query'),
+    validate(listWasteSchema, "query"),
     controller.listWaste,
-  )
+  );
 
   /**
    * @openapi
@@ -434,12 +433,12 @@ function createInventoryRouter(options = {}) {
    *       409: { description: Catatan sudah dipulihkan atau melewati batas 30 hari }
    */
   router.post(
-    '/waste/:movementId/restore',
+    "/waste/:movementId/restore",
     ...protect,
-    validate(idParams('movementId'), 'params'),
+    validate(idParams("movementId"), "params"),
     validate(restoreWasteSchema),
     controller.restoreWaste,
-  )
+  );
 
   /**
    * @openapi
@@ -456,9 +455,9 @@ function createInventoryRouter(options = {}) {
    *             schema:
    *               $ref: '#/components/schemas/PurgeWasteResponseDTO'
    */
-  router.delete('/waste/expired', ...protect, controller.purgeExpiredWaste)
+  router.delete("/waste/expired", ...protect, controller.purgeExpiredWaste);
 
-  return router
+  return router;
 }
 
-export default createInventoryRouter
+export default createInventoryRouter;

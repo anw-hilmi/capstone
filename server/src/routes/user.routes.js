@@ -1,48 +1,45 @@
-import express from 'express'
-import authenticate from '../middlewares/authenticate.js'
-import authorize, { ROLES } from '../middlewares/authorize.js'
-import validate from '../middlewares/validate.js'
-import { createUserController } from '../controllers/user.controller.js'
-import { createUserService } from '../services/user.service.js'
-import { createAuthService } from '../services/auth.service.js'
+import express from "express";
+import authenticate from "../middlewares/authenticate.js";
+import authorize, { ROLES } from "../middlewares/authorize.js";
+import validate from "../middlewares/validate.js";
+import { createUserController } from "../controllers/user.controller.js";
+import { createUserService } from "../services/user.service.js";
+import { createAuthService } from "../services/auth.service.js";
 import {
   userIdParamsSchema,
   listUsersQuerySchema,
   createUserSchema,
   updateUserSchema,
-} from '../validations/user.validation.js'
+} from "../validations/user.validation.js";
 
-let prismaDbPromise
+let prismaDbPromise;
 
 function getPrismaDb() {
   if (!prismaDbPromise) {
-    prismaDbPromise = import('../prisma/db.ts')
+    prismaDbPromise = import("../prisma/db.js")
       .then(({ db }) => db)
       .catch((error) => {
-        prismaDbPromise = undefined
-        throw error
-      })
+        prismaDbPromise = undefined;
+        throw error;
+      });
   }
 
-  return prismaDbPromise
+  return prismaDbPromise;
 }
 
 function createUserRouter(options = {}) {
-  const getDb = options.getDb || getPrismaDb
+  const getDb = options.getDb || getPrismaDb;
   const authService = createAuthService({
     getDb,
     getAccessSecret: options.getAccessSecret || (() => process.env.JWT_SECRET),
     getRefreshSecret:
       options.getRefreshSecret || (() => process.env.JWT_REFRESH_SECRET),
-  })
+  });
   const authenticateToken =
-    options.authenticateAccessToken || authService.authenticateAccessToken
-  const controller = createUserController(createUserService({ getDb }))
-  const router = express.Router()
-  const protect = [
-    authenticate(authenticateToken),
-    authorize([ROLES.ADMIN]),
-  ]
+    options.authenticateAccessToken || authService.authenticateAccessToken;
+  const controller = createUserController(createUserService({ getDb }));
+  const router = express.Router();
+  const protect = [authenticate(authenticateToken), authorize([ROLES.ADMIN])];
 
   /**
    * @openapi
@@ -68,11 +65,11 @@ function createUserRouter(options = {}) {
    *       403: { description: Hanya admin yang dapat mengelola akun }
    */
   router.get(
-    '/',
+    "/",
     ...protect,
-    validate(listUsersQuerySchema, 'query'),
+    validate(listUsersQuerySchema, "query"),
     controller.listUsers,
-  )
+  );
 
   /**
    * @openapi
@@ -99,11 +96,11 @@ function createUserRouter(options = {}) {
    *       409: { description: Email sudah terdaftar }
    */
   router.post(
-    '/',
+    "/",
     ...protect,
     validate(createUserSchema),
     controller.createUser,
-  )
+  );
 
   /**
    * @openapi
@@ -136,12 +133,12 @@ function createUserRouter(options = {}) {
    *       409: { description: Email sudah digunakan akun lain }
    */
   router.patch(
-    '/:userId',
+    "/:userId",
     ...protect,
-    validate(userIdParamsSchema, 'params'),
+    validate(userIdParamsSchema, "params"),
     validate(updateUserSchema),
     controller.updateUser,
-  )
+  );
 
   /**
    * @openapi
@@ -163,13 +160,13 @@ function createUserRouter(options = {}) {
    *       409: { description: Tidak dapat menghapus akun sendiri }
    */
   router.delete(
-    '/:userId',
+    "/:userId",
     ...protect,
-    validate(userIdParamsSchema, 'params'),
+    validate(userIdParamsSchema, "params"),
     controller.deleteUser,
-  )
+  );
 
-  return router
+  return router;
 }
 
-export default createUserRouter
+export default createUserRouter;
