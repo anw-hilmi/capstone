@@ -1,0 +1,52 @@
+@import "tailwindcss";
+
+@theme {
+  /* Typography */
+  --font-sans: "Inter", sans-serif;
+
+  /* Brand Primary & Buttons (Hijau Utama - Lebih Deep) */
+  --color-brand-primary: #0d4a04;
+  --color-brand-primary-hover: #083302;
+  --color-brand-cta: #0f7a42;
+  --color-brand-cta-hover: #0b5e32;
+  --color-brand-dark: #114215;
+  --color-brand-dark-hover: #0b2e0e;
+
+  /* Brand Header & Highlights (Tetap untuk Navbar) */
+  --color-brand-header: #56db36;
+  --color-brand-header-hover: #48c72a;
+  --color-brand-accent: #4cd934;
+  --color-brand-accent-hover: #3ec627;
+
+  /* Mint & Soft Highlights (Lebih Deep) */
+  --color-brand-mint: #bce8cb;
+  --color-brand-mint-hover: #9bd9b1;
+  --color-brand-mint-border: #7ec799;
+
+  /* Badges & Status (Lebih Deep) */
+  --color-badge-tunai-bg: #c6eed3;
+  --color-badge-tunai-text: #0a6625;
+  --color-badge-qris-bg: #a7e8dc;
+  --color-badge-qris-text: #094d47;
+  --color-badge-warning-bg: #fae6be;
+  --color-badge-warning-text: #853a04;
+  --color-badge-warning-border: #efc674;
+  --color-badge-ai-bg: #bae0fa;
+  --color-badge-ai-text: #024873;
+  --color-status-success: #0f7534;
+
+  /* Danger & Expired (Lebih Deep) */
+  --color-danger-primary: #991b1b;
+  --color-danger-primary-hover: #7f1d1d;
+  --color-danger-bg: #fbd5d5;
+  --color-danger-bg-hover: #f5b8b8;
+  --color-danger-border: #e89696;
+  --color-danger-text: #881313;
+
+  /* Backgrounds & Surfaces (Lebih Deep & Tidak Silau) */
+  --color-bg-main: #dde4ea;
+  --color-surface-card: #edf2f6;
+  --color-surface-card-hover: #e2e9ef;
+  --color-surface-muted: #d3dce4;
+  --color-border-main: #b8c5d1;
+}

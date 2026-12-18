@@ -1,0 +1,359 @@
+[
+  {
+    "id": "table.InventoryBatch",
+    "label": "Create table \"InventoryBatch\"",
+    "summary": "Creates table \"InventoryBatch\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "InventoryBatch"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"InventoryBatch\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"InventoryBatch\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"InventoryBatch\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"InventoryBatch\"",
+        "sql": "CREATE TABLE \"public\".\"InventoryBatch\" (\n  \"createdAt\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"expiresAt\" timestamptz(3),\n  \"id\" SERIAL NOT NULL,\n  \"inventoryItemId\" int4 NOT NULL,\n  \"quantityReceived\" numeric NOT NULL,\n  \"quantityRemaining\" numeric NOT NULL,\n  \"receivedAt\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"InventoryBatch\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"InventoryBatch\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"InventoryBatch\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "column.public.StockMovement.inventoryBatchId",
+    "label": "Add column \"inventoryBatchId\" to \"StockMovement\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "inventoryBatchId",
+        "table": "StockMovement"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"inventoryBatchId\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "StockMovement",
+          "inventoryBatchId"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"inventoryBatchId\" on \"StockMovement\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"inventoryBatchId\"",
+        "sql": "ALTER TABLE \"public\".\"StockMovement\" ADD COLUMN \"inventoryBatchId\" int4"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"inventoryBatchId\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "StockMovement",
+          "inventoryBatchId"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"inventoryBatchId\" on \"StockMovement\""
+        }
+      },
+      {
+        "description": "verify column \"inventoryBatchId\" has type \"integer\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "StockMovement",
+          "inventoryBatchId",
+          "integer"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.InventoryBatch.InventoryBatch_inventoryItemId_expiresAt_idx_06213d1b",
+    "label": "Create index \"InventoryBatch_inventoryItemId_expiresAt_idx_06213d1b\" on \"InventoryBatch\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "InventoryBatch_inventoryItemId_expiresAt_idx_06213d1b",
+        "table": "InventoryBatch"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"InventoryBatch_inventoryItemId_expiresAt_idx_06213d1b\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"InventoryBatch_inventoryItemId_expiresAt_idx_06213d1b\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"InventoryBatch_inventoryItemId_expiresAt_idx_06213d1b\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"InventoryBatch_inventoryItemId_expiresAt_idx_06213d1b\"",
+        "sql": "CREATE INDEX \"InventoryBatch_inventoryItemId_expiresAt_idx_06213d1b\" ON \"public\".\"InventoryBatch\" (\"inventoryItemId\", \"expiresAt\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"InventoryBatch_inventoryItemId_expiresAt_idx_06213d1b\" exists on \"InventoryBatch\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"InventoryBatch_inventoryItemId_expiresAt_idx_06213d1b\"",
+          "i",
+          "I",
+          "\"public\".\"InventoryBatch\"",
+          "btree",
+          "[\"inventoryItemId\",\"expiresAt\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.InventoryBatch.InventoryBatch_inventoryItemId_idx_ddbb7ccf",
+    "label": "Create index \"InventoryBatch_inventoryItemId_idx_ddbb7ccf\" on \"InventoryBatch\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "InventoryBatch_inventoryItemId_idx_ddbb7ccf",
+        "table": "InventoryBatch"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"InventoryBatch_inventoryItemId_idx_ddbb7ccf\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"InventoryBatch_inventoryItemId_idx_ddbb7ccf\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"InventoryBatch_inventoryItemId_idx_ddbb7ccf\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"InventoryBatch_inventoryItemId_idx_ddbb7ccf\"",
+        "sql": "CREATE INDEX \"InventoryBatch_inventoryItemId_idx_ddbb7ccf\" ON \"public\".\"InventoryBatch\" (\"inventoryItemId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"InventoryBatch_inventoryItemId_idx_ddbb7ccf\" exists on \"InventoryBatch\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"InventoryBatch_inventoryItemId_idx_ddbb7ccf\"",
+          "i",
+          "I",
+          "\"public\".\"InventoryBatch\"",
+          "btree",
+          "[\"inventoryItemId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.StockMovement.StockMovement_inventoryBatchId_idx_63a1298f",
+    "label": "Create index \"StockMovement_inventoryBatchId_idx_63a1298f\" on \"StockMovement\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "StockMovement_inventoryBatchId_idx_63a1298f",
+        "table": "StockMovement"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"StockMovement_inventoryBatchId_idx_63a1298f\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"StockMovement_inventoryBatchId_idx_63a1298f\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"StockMovement_inventoryBatchId_idx_63a1298f\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"StockMovement_inventoryBatchId_idx_63a1298f\"",
+        "sql": "CREATE INDEX \"StockMovement_inventoryBatchId_idx_63a1298f\" ON \"public\".\"StockMovement\" (\"inventoryBatchId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"StockMovement_inventoryBatchId_idx_63a1298f\" exists on \"StockMovement\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"StockMovement_inventoryBatchId_idx_63a1298f\"",
+          "i",
+          "I",
+          "\"public\".\"StockMovement\"",
+          "btree",
+          "[\"inventoryBatchId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.InventoryBatch.InventoryBatch_inventoryItemId_fkey",
+    "label": "Add foreign key \"InventoryBatch_inventoryItemId_fkey\" on \"InventoryBatch\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "InventoryBatch_inventoryItemId_fkey",
+        "table": "InventoryBatch"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"InventoryBatch_inventoryItemId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "InventoryBatch_inventoryItemId_fkey",
+          "public",
+          "\"public\".\"InventoryBatch\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"InventoryBatch_inventoryItemId_fkey\" on \"InventoryBatch\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"InventoryBatch_inventoryItemId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"InventoryBatch\"\nADD CONSTRAINT \"InventoryBatch_inventoryItemId_fkey\"\nFOREIGN KEY (\"inventoryItemId\")\nREFERENCES \"public\".\"InventoryItem\" (\"id\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"InventoryBatch_inventoryItemId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "InventoryBatch_inventoryItemId_fkey",
+          "public",
+          "\"public\".\"InventoryBatch\"",
+          "f",
+          "[\"inventoryItemId\"]",
+          "\"public\".\"InventoryItem\"",
+          "[\"id\"]",
+          "a",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.StockMovement.StockMovement_inventoryBatchId_fkey",
+    "label": "Add foreign key \"StockMovement_inventoryBatchId_fkey\" on \"StockMovement\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "StockMovement_inventoryBatchId_fkey",
+        "table": "StockMovement"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"StockMovement_inventoryBatchId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "StockMovement_inventoryBatchId_fkey",
+          "public",
+          "\"public\".\"StockMovement\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"StockMovement_inventoryBatchId_fkey\" on \"StockMovement\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"StockMovement_inventoryBatchId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"StockMovement\"\nADD CONSTRAINT \"StockMovement_inventoryBatchId_fkey\"\nFOREIGN KEY (\"inventoryBatchId\")\nREFERENCES \"public\".\"InventoryBatch\" (\"id\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"StockMovement_inventoryBatchId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "StockMovement_inventoryBatchId_fkey",
+          "public",
+          "\"public\".\"StockMovement\"",
+          "f",
+          "[\"inventoryBatchId\"]",
+          "\"public\".\"InventoryBatch\"",
+          "[\"id\"]",
+          "a",
+          "a"
+        ]
+      }
+    ]
+  }
+]
