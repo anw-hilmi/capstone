@@ -1,30 +1,30 @@
-import express from 'express'
-import authenticate from '../middlewares/authenticate.js'
-import authorize, { ROLES } from '../middlewares/authorize.js'
-import validate from '../middlewares/validate.js'
-import { createAuthController } from '../controllers/auth.controller.js'
-import { createAuthService } from '../services/auth.service.js'
+import express from "express";
+import authenticate from "../middlewares/authenticate.js";
+import authorize, { ROLES } from "../middlewares/authorize.js";
+import validate from "../middlewares/validate.js";
+import { createAuthController } from "../controllers/auth.controller.js";
+import { createAuthService } from "../services/auth.service.js";
 import {
   registerSchema,
   loginSchema,
   forgotPasswordSchema,
   changeUserPasswordSchema,
   updateProfileSchema,
-} from '../validations/auth.validation.js'
+} from "../validations/auth.validation.js";
 
-let prismaDbPromise
+let prismaDbPromise;
 
 function getPrismaDb() {
   if (!prismaDbPromise) {
-    prismaDbPromise = import('../prisma/db.ts')
+    prismaDbPromise = import("../prisma/db.js")
       .then(({ db }) => db)
       .catch((error) => {
-        prismaDbPromise = undefined
-        throw error
-      })
+        prismaDbPromise = undefined;
+        throw error;
+      });
   }
 
-  return prismaDbPromise
+  return prismaDbPromise;
 }
 
 function createAuthRouter(options = {}) {
@@ -33,9 +33,9 @@ function createAuthRouter(options = {}) {
     getAccessSecret: options.getAccessSecret || (() => process.env.JWT_SECRET),
     getRefreshSecret:
       options.getRefreshSecret || (() => process.env.JWT_REFRESH_SECRET),
-  })
-  const controller = createAuthController(authService)
-  const router = express.Router()
+  });
+  const controller = createAuthController(authService);
+  const router = express.Router();
 
   /**
    * @openapi
@@ -73,7 +73,7 @@ function createAuthRouter(options = {}) {
    *             schema:
    *               $ref: '#/components/schemas/ErrorResponse'
    */
-  router.post('/register', validate(registerSchema), controller.register)
+  router.post("/register", validate(registerSchema), controller.register);
 
   /**
    * @openapi
@@ -111,7 +111,11 @@ function createAuthRouter(options = {}) {
    *             schema:
    *               $ref: '#/components/schemas/ErrorResponse'
    */
-  router.post('/register-admin', validate(registerSchema), controller.registerAdmin)
+  router.post(
+    "/register-admin",
+    validate(registerSchema),
+    controller.registerAdmin,
+  );
 
   /**
    * @openapi
@@ -149,7 +153,7 @@ function createAuthRouter(options = {}) {
    *             schema:
    *               $ref: '#/components/schemas/ErrorResponse'
    */
-  router.post('/login', validate(loginSchema), controller.login)
+  router.post("/login", validate(loginSchema), controller.login);
 
   /**
    * @openapi
@@ -187,7 +191,7 @@ function createAuthRouter(options = {}) {
    *             schema:
    *               $ref: '#/components/schemas/ErrorResponse'
    */
-  router.post('/login-admin', validate(loginSchema), controller.loginAdmin)
+  router.post("/login-admin", validate(loginSchema), controller.loginAdmin);
 
   /**
    * @openapi
@@ -215,7 +219,11 @@ function createAuthRouter(options = {}) {
    *             schema:
    *               $ref: '#/components/schemas/ValidationErrorResponse'
    */
-  router.post('/forgot-password', validate(forgotPasswordSchema), controller.forgotPassword)
+  router.post(
+    "/forgot-password",
+    validate(forgotPasswordSchema),
+    controller.forgotPassword,
+  );
 
   /**
    * @openapi
@@ -244,7 +252,7 @@ function createAuthRouter(options = {}) {
    *             schema:
    *               $ref: '#/components/schemas/ErrorResponse'
    */
-  router.post('/refresh', controller.refresh)
+  router.post("/refresh", controller.refresh);
 
   /**
    * @openapi
@@ -259,7 +267,7 @@ function createAuthRouter(options = {}) {
    *       204:
    *         description: Cookie refresh dihapus.
    */
-  router.post('/logout', controller.logout)
+  router.post("/logout", controller.logout);
 
   /**
    * @openapi
@@ -305,12 +313,12 @@ function createAuthRouter(options = {}) {
    *               $ref: '#/components/schemas/ErrorResponse'
    */
   router.put(
-    '/change-password',
+    "/change-password",
     authenticate(authService.authenticateAccessToken),
     authorize([ROLES.ADMIN]),
     validate(changeUserPasswordSchema),
     controller.changeUserPassword,
-  )
+  );
 
   /**
    * @openapi
@@ -339,11 +347,11 @@ function createAuthRouter(options = {}) {
    *               $ref: '#/components/schemas/ErrorResponse'
    */
   router.get(
-    '/me',
+    "/me",
     authenticate(authService.authenticateAccessToken),
     authorize([ROLES.USER, ROLES.ADMIN]),
     controller.me,
-  )
+  );
 
   /**
    * @openapi
@@ -390,14 +398,14 @@ function createAuthRouter(options = {}) {
    *               $ref: '#/components/schemas/ErrorResponse'
    */
   router.patch(
-    '/me',
+    "/me",
     authenticate(authService.authenticateAccessToken),
     authorize([ROLES.USER, ROLES.ADMIN]),
     validate(updateProfileSchema),
     controller.updateMe,
-  )
+  );
 
-  return router
+  return router;
 }
 
-export default createAuthRouter
+export default createAuthRouter;
