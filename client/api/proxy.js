@@ -56,10 +56,21 @@ export default async function handler(req, res) {
   const rawCookie = upstream.headers.get("set-cookie");
   const finalCookies = (
     cookies.length ? cookies : rawCookie ? [rawCookie] : []
-  ).map((c) => c.replace(/;\s*Domain=[^;]+/i, ""));
+  ).map((c) =>
+    c
+      .replace(/;\s*Domain=[^;]+/i, "")
+      .replace(/;\s*SameSite=None/i, "; SameSite=Lax"),
+  );
   if (finalCookies.length) res.setHeader("set-cookie", finalCookies);
-
   if (rawPath.startsWith("auth/")) res.setHeader("Cache-Control", "no-store");
+
+  console.log("[proxy]", {
+    method: req.method,
+    path: rawPath,
+    hasCookie: Boolean(req.headers.cookie?.includes("capcinku_refresh")),
+    status: upstream.status,
+    hasSetCookie: finalCookies.length > 0,
+  });
 
   const data = Buffer.from(await upstream.arrayBuffer());
   return res.status(upstream.status).send(data);
