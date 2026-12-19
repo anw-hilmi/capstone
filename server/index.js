@@ -16,12 +16,18 @@ import configureOpenApiDoc from "./src/config/openApi.js";
 const app = express();
 const port = process.env.PORT || 3000;
 
+const allowedOrigins = (process.env.CLIENT_ORIGIN || "http://localhost:5173")
+  .split(",")
+  .map((o) => o.trim().replace(/\/$/, ""))
+  .filter(Boolean);
+
 app.use(
   cors({
-    origin: process.env.CLIENT_ORIGIN || "http://localhost:5173",
+    origin: allowedOrigins,
     credentials: true,
   }),
 );
+
 app.use(express.json());
 app.use("/api/auth", createAuthRouter());
 app.use("/api/transactions", createTransactionRouter());
