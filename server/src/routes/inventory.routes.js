@@ -49,7 +49,10 @@ function createInventoryRouter(options = {}) {
   );
   const router = express.Router();
   const protect = [authenticate(authenticateToken), authorize([ROLES.ADMIN])];
-
+  const protectRead = [
+    authenticate(authenticateToken),
+    authorize([ROLES.ADMIN, ROLES.EMPLOYEE]), // ganti ROLES.USER jika nama di authorize.js berbeda
+  ];
   /**
    * @openapi
    * /api/inventory/products:
@@ -64,9 +67,9 @@ function createInventoryRouter(options = {}) {
    *           application/json:
    *             schema:
    *               $ref: '#/components/schemas/ProductListResponseDTO'
-   *       403: { description: Hanya admin yang dapat mengakses inventaris }
+   *       403: { description: Hanya admin dan karyawan yang dapat mengakses daftar produk }
    */
-  router.get("/products", ...protect, controller.listProducts);
+  router.get("/products", ...protectRead, controller.listProducts);
   /**
    * @openapi
    * /api/inventory/products:
@@ -146,7 +149,7 @@ function createInventoryRouter(options = {}) {
    *             schema:
    *               $ref: '#/components/schemas/InventoryItemListResponseDTO'
    */
-  router.get("/items", ...protect, controller.listInventoryItems);
+  router.get("/items", ...protectRead, controller.listInventoryItems);
   /**
    * @openapi
    * /api/inventory/items:
@@ -265,7 +268,7 @@ function createInventoryRouter(options = {}) {
    *             schema:
    *               $ref: '#/components/schemas/ErrorResponse'
    */
-  router.get("/expiry", ...protect, controller.getExpiryReport);
+  router.get("/expiry", ...protectRead, controller.getExpiryReport);
   /**
    * @openapi
    * /api/inventory/movements:
