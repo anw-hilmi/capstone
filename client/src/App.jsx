@@ -10,20 +10,16 @@ import { ApiError, authApi } from "./services/api";
 const ADVANCED_MODE_KEY = "capcinku.advanced-mode.v1";
 let pendingRefreshPromise = null;
 
-restoreSessionOnce()
-  .then((user) => {
-    if (active) applyUserSession(user);
-  })
-  .catch((error) => {
-    if (active) {
-      setAuthError(
-        `[${error?.status || "ERR"}] ${error?.message || "Gagal refresh sesi."}`,
-      );
-    }
-  })
-  .finally(() => {
-    if (active) setIsRestoringSession(false);
-  });
+function restoreSessionOnce() {
+  if (!pendingRefreshPromise) {
+    pendingRefreshPromise = authApi.refresh().finally(() => {
+      setTimeout(() => {
+        pendingRefreshPromise = null;
+      }, 100);
+    });
+  }
+  return pendingRefreshPromise;
+}
 
 function readStoredAdvancedMode(fallback = false) {
   try {

@@ -1,11 +1,7 @@
 {
   "rewrites": [
     {
-      "source": "/api/:path((?!proxy$).*)",
-      "destination": "/api/proxy?__path=:path"
-    },
-    {
-      "source": "/((?!api/|\\.well-known|manifest\\.webmanifest|sw\\.js|workbox-.*).*)",
+      "source": "/((?!\\.well-known|manifest\\.webmanifest|sw\\.js|workbox-.*).*)",
       "destination": "/index.html"
     }
   ]
