@@ -93,16 +93,35 @@ const formatGram = (amount) =>
 const formatDateShort = (dateStr) =>
   dateStr ? String(dateStr).slice(0, 10) : "-";
 
-function mapRecapToResult(recap) {
-  if (!recap) return null;
-  let insight = recap.insight_ai || null;
+function parseInsight(raw) {
+  let insight = raw ?? null;
   if (typeof insight === "string") {
+    const trimmed = insight.trim();
+    if (!trimmed) return null;
     try {
-      insight = JSON.parse(insight);
+      insight = JSON.parse(trimmed);
     } catch {
-      insight = null;
+      return { overall_summary: trimmed };
     }
   }
+  if (!insight || typeof insight !== "object") return null;
+
+  const hasContent =
+    Boolean(insight.overall_summary) ||
+    (Array.isArray(insight.daily_insights) &&
+      insight.daily_insights.length > 0) ||
+    Boolean(insight.horizon_interpretation) ||
+    Boolean(insight.data_quality_note) ||
+    Boolean(insight.owner_context);
+
+  return hasContent ? insight : null;
+}
+
+function mapRecapToResult(recap) {
+  if (!recap) return null;
+  const insight = parseInsight(
+    recap.insight_ai ?? recap.insightAi ?? recap.insight,
+  );
 
   return {
     forecast: {
@@ -185,13 +204,20 @@ export default function Peramalan() {
 
       if (nextRecaps.length > 0) {
         setForecastState((prev) => {
-          if (prev.result) return prev;
+          if (prev.result?.forecast && prev.result?.insight) return prev;
           const targetDate = prev.tanggal || getLocalTomorrowStr();
+          const hasInsight = (r) =>
+            Boolean(parseInsight(r?.insight_ai ?? r?.insightAi ?? r?.insight));
           const matched =
+            nextRecaps.find(
+              (r) => formatDateShort(r.tanggal) === targetDate && hasInsight(r),
+            ) ||
+            nextRecaps.find(hasInsight) ||
             nextRecaps.find((r) => formatDateShort(r.tanggal) === targetDate) ||
             nextRecaps[0];
           const mapped = mapRecapToResult(matched);
           if (!mapped) return prev;
+          if (prev.result?.forecast && !mapped.insight) return prev;
 
           const next = {
             tanggal: mapped.forecast.tanggal || targetDate,
@@ -493,8 +519,8 @@ export default function Peramalan() {
             </p>
             {insight.daily_insights?.length > 0 && (
               <div className="space-y-2 pt-1">
-                {insight.daily_insights.map((item) => (
-                  <p key={item.date}>
+                {insight.daily_insights.map((item, idx) => (
+                  <p key={item.date || idx}>
                     <span className="font-semibold text-slate-900">
                       {item.date}:
                     </span>{" "}
