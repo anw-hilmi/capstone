@@ -51,7 +51,7 @@ function createInventoryRouter(options = {}) {
   const protect = [authenticate(authenticateToken), authorize([ROLES.ADMIN])];
   const protectRead = [
     authenticate(authenticateToken),
-    authorize([ROLES.ADMIN, ROLES.EMPLOYEE]), // ganti ROLES.USER jika nama di authorize.js berbeda
+    authorize([ROLES.ADMIN, ROLES.USER]),
   ];
   /**
    * @openapi
