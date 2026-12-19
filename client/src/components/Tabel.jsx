@@ -18,9 +18,7 @@ function MobileAccordionCard({ card, isOpen, onToggle }) {
         type="button"
         onClick={onToggle}
         aria-expanded={isOpen}
-        className={`w-full p-4 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer ${
-          isOpen ? "bg-brand-mint/35" : "hover:bg-brand-mint/25"
-        }`}
+        className="w-full p-4 flex items-center justify-between gap-3 text-left bg-white cursor-pointer [-webkit-tap-highlight-color:transparent]"
       >
         <div className="grid grid-cols-2 gap-x-3 gap-y-2.5 flex-1 min-w-0">
           <div className="min-w-0">
@@ -58,10 +56,8 @@ function MobileAccordionCard({ card, isOpen, onToggle }) {
         </div>
 
         <span
-          className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-colors ${
-            isOpen
-              ? "bg-brand-mint text-brand-primary"
-              : "bg-surface-card text-slate-500"
+          className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 bg-surface-card transition-colors ${
+            isOpen ? "text-slate-800" : "text-slate-500"
           }`}
         >
           {isOpen ? (
@@ -73,7 +69,7 @@ function MobileAccordionCard({ card, isOpen, onToggle }) {
       </button>
 
       {isOpen && details.length > 0 && (
-        <div className="px-4 py-3.5 bg-brand-mint/15 border-t border-brand-mint-border/70 space-y-2.5">
+        <div className="px-4 py-3.5 bg-surface-card border-t border-border-main space-y-2.5">
           {details.map((row) => (
             <div
               key={row.label}
@@ -103,11 +99,11 @@ export default function Tabel({
   rightAlignLast = false,
   itemsPerPage = 10,
 }) {
-  const [openRows, setOpenRows] = useState({});
+  const [openRowKey, setOpenRowKey] = useState(null);
   const [currentPage, setCurrentPage] = useState(1);
 
   const toggleRow = (key) => {
-    setOpenRows((prev) => ({ ...prev, [key]: !prev[key] }));
+    setOpenRowKey((prev) => (prev === key ? null : key));
   };
 
   const showPagination = data.length > itemsPerPage;
@@ -137,7 +133,7 @@ export default function Tabel({
                 <MobileAccordionCard
                   key={key}
                   card={mobileCard(item)}
-                  isOpen={!!openRows[key]}
+                  isOpen={openRowKey === key}
                   onToggle={() => toggleRow(key)}
                 />
               );
@@ -176,7 +172,7 @@ export default function Tabel({
             <tbody
               className={`divide-y divide-brand-mint-border/60 text-sm ${
                 paginatedData.length > 0
-                  ? "[&>tr]:divide-x [&>tr]:divide-brand-mint-border/50 [&>tr:nth-child(odd)]:bg-white [&>tr:nth-child(even)]:bg-brand-mint/20 [&>tr]:hover:bg-brand-mint/75 [&>tr]:hover:shadow-[inset_3px_0_0_var(--color-brand-primary)] [&>tr]:transition-colors"
+                  ? "[&>tr]:divide-x [&>tr]:divide-brand-mint-border/50 [&>tr:nth-child(odd)]:bg-white [&>tr:nth-child(even)]:bg-brand-mint/20 lg:[&>tr]:hover:bg-brand-mint/75 lg:[&>tr]:hover:shadow-[inset_3px_0_0_var(--color-brand-primary)] [&>tr]:transition-colors"
                   : ""
               }`}
             >
@@ -213,7 +209,7 @@ export default function Tabel({
               type="button"
               onClick={() => setCurrentPage(Math.max(safePage - 1, 1))}
               disabled={safePage === 1}
-              className="px-3.5 py-1.5 rounded-lg border border-border-main bg-white text-slate-700 disabled:opacity-45 disabled:cursor-not-allowed hover:bg-brand-mint/50 hover:border-brand-mint-border transition-colors font-semibold cursor-pointer"
+              className="px-3.5 py-1.5 rounded-lg border border-border-main bg-white text-slate-700 disabled:opacity-45 disabled:cursor-not-allowed lg:hover:bg-brand-mint/50 lg:hover:border-brand-mint-border transition-colors font-semibold cursor-pointer [-webkit-tap-highlight-color:transparent]"
             >
               Prev
             </button>
@@ -224,7 +220,7 @@ export default function Tabel({
               type="button"
               onClick={() => setCurrentPage(Math.min(safePage + 1, totalPages))}
               disabled={safePage === totalPages}
-              className="px-3.5 py-1.5 rounded-lg border border-border-main bg-white text-slate-700 disabled:opacity-45 disabled:cursor-not-allowed hover:bg-brand-mint/50 hover:border-brand-mint-border transition-colors font-semibold cursor-pointer"
+              className="px-3.5 py-1.5 rounded-lg border border-border-main bg-white text-slate-700 disabled:opacity-45 disabled:cursor-not-allowed lg:hover:bg-brand-mint/50 lg:hover:border-brand-mint-border transition-colors font-semibold cursor-pointer [-webkit-tap-highlight-color:transparent]"
             >
               Next
             </button>

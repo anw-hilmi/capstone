@@ -105,7 +105,8 @@ function readTargetSoldGram() {
     const parsed = raw ? JSON.parse(raw) : null;
     return (
       Number(
-        parsed?.prediction?.demandGram ??
+        parsed?.result?.forecast?.predicted_cincau_grams_rounded ??
+          parsed?.prediction?.demandGram ??
           parsed?.demandGram ??
           parsed?.predictedDemandGram,
       ) || 0

@@ -69,7 +69,26 @@ export default function LoginPage({ onLogin, initialError = "" }) {
         rememberMe: true,
       });
     } catch (err) {
-      setErrorMessage(err?.message || "Email atau kata sandi tidak sesuai.");
+      const msg = String(err?.message || "").toLowerCase();
+      let message = "Email atau kata sandi tidak sesuai.";
+
+      if (msg.includes("failed to fetch") || msg.includes("network")) {
+        message = "Gagal terhubung ke server. Periksa koneksi Anda.";
+      } else if (err?.status === 429 || msg.includes("too many")) {
+        message = "Terlalu banyak percobaan. Coba lagi nanti.";
+      } else if (msg.includes("validation")) {
+        message = "Format email atau kata sandi tidak valid.";
+      } else if (
+        err?.status !== 401 &&
+        !msg.includes("invalid") &&
+        !msg.includes("credential") &&
+        !msg.includes("unauthorized") &&
+        err?.message
+      ) {
+        message = err.message;
+      }
+
+      setErrorMessage(message);
       passwordRef.current?.focus();
     } finally {
       submitLock.current = false;

@@ -289,7 +289,7 @@ export default function Peramalan() {
             Number(f.predicted_cincau_grams_rounded ?? 0),
           ),
           insight_ai: data?.insight || null,
-          feedback: latestFeedback?.note || null,
+          feedback: null,
         });
       }
 

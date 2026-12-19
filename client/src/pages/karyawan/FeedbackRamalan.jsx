@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { LuSend } from "react-icons/lu";
 import HeaderHalaman from "../../components/HeaderHalaman";
 import KartuStatistik, {
@@ -55,10 +55,39 @@ export default function FeedbackRamalan({ currentUser }) {
   const { showToast } = useToast();
   const [targetAiGram, setTargetAiGram] = useState(readTargetAiGram);
   const [actualSoldGram, setActualSoldGram] = useState(readActualSoldGram);
+  const [isLoadingTarget, setIsLoadingTarget] = useState(
+    () => readTargetAiGram() === 0,
+  );
   const [note, setNote] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  const todayStr = getLocalTodayStr();
+
+  const loadTodayForecast = useCallback(
+    async ({ silent = false } = {}) => {
+      if (!silent) setIsLoadingTarget(true);
+      try {
+        const res = await forecastApi.getRecaps();
+        const recaps = Array.isArray(res?.data) ? res.data : [];
+        const todayRecap = recaps.find(
+          (item) => String(item.tanggal || "").slice(0, 10) === todayStr,
+        );
+
+        if (todayRecap?.predicted_grams_rounded != null) {
+          setTargetAiGram(Number(todayRecap.predicted_grams_rounded) || 0);
+        }
+      } catch {
+        // Biarkan fallback dari localStorage jika gagal
+      } finally {
+        if (!silent) setIsLoadingTarget(false);
+      }
+    },
+    [todayStr],
+  );
+
   useEffect(() => {
+    loadTodayForecast({ silent: readTargetAiGram() > 0 });
+
     const handleStorage = (e) => {
       if (e.key === SHIFT_TRX_KEY || e.key === null) {
         setActualSoldGram(readActualSoldGram());
@@ -69,7 +98,7 @@ export default function FeedbackRamalan({ currentUser }) {
     };
     window.addEventListener("storage", handleStorage);
     return () => window.removeEventListener("storage", handleStorage);
-  }, []);
+  }, [loadTodayForecast]);
 
   const hasForecast = targetAiGram > 0;
   const diffGram = useMemo(
@@ -77,7 +106,6 @@ export default function FeedbackRamalan({ currentUser }) {
     [actualSoldGram, targetAiGram],
   );
   const isNoteValid = note.trim().length > 0;
-  const todayStr = getLocalTodayStr();
   const author = currentUser?.userName || "Karyawan";
 
   const handleSubmit = async (e) => {
@@ -132,7 +160,13 @@ export default function FeedbackRamalan({ currentUser }) {
       <GridKartuStatistik cols={2}>
         <KartuStatistik
           title="Target Prediksi AI"
-          value={hasForecast ? formatGram(targetAiGram) : "Belum diatur"}
+          value={
+            isLoadingTarget
+              ? "Memuat..."
+              : hasForecast
+                ? formatGram(targetAiGram)
+                : "Belum diatur"
+          }
           subtitle="Bahan Baku Utama: Cincau"
         />
         <KartuStatistik

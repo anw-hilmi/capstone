@@ -603,7 +603,7 @@ export default function RiwayatTransaksi({ currentUser }) {
               value={formatGram(summary.totalGram)}
               subtitle={
                 savedRecap
-                  ? `Terakhir direkap (ID #${savedRecap.transactionId})`
+                  ? "Rekap hari ini sudah tersimpan"
                   : "Terhitung otomatis dari transaksi"
               }
               subColor="text-badge-tunai-text"
