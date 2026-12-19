@@ -59,8 +59,13 @@ export async function findAllRecaps() {
     SELECT
       tanggal,
       is_academic_holiday,
+      cuaca_prediksi,
+      is_hujan,
+      bmkg_tp_sum_mm,
+      predicted_grams_raw,
       predicted_grams_rounded,
       actual_grams,
+      insight_ai,
       feedback
     FROM forecast_recaps
     ORDER BY tanggal DESC;
