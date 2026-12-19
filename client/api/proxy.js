@@ -12,9 +12,16 @@ export default async function handler(req, res) {
   const qs = url.searchParams.toString();
   const targetUrl = `${backendBase}/api/${rawPath}${qs ? `?${qs}` : ""}`;
 
-  const headers = { ...req.headers };
-  delete headers.host;
-  delete headers["content-length"];
+  const headers = {};
+  for (const key of [
+    "cookie",
+    "authorization",
+    "content-type",
+    "accept",
+    "user-agent",
+  ]) {
+    if (req.headers[key]) headers[key] = req.headers[key];
+  }
 
   let body;
   if (!["GET", "HEAD"].includes(req.method)) {
@@ -27,6 +34,7 @@ export default async function handler(req, res) {
     method: req.method,
     headers,
     body,
+    redirect: "manual",
   });
 
   upstream.headers.forEach((value, key) => {
@@ -45,7 +53,13 @@ export default async function handler(req, res) {
   });
 
   const cookies = upstream.headers.getSetCookie?.() || [];
-  if (cookies.length) res.setHeader("set-cookie", cookies);
+  const rawCookie = upstream.headers.get("set-cookie");
+  const finalCookies = (
+    cookies.length ? cookies : rawCookie ? [rawCookie] : []
+  ).map((c) => c.replace(/;\s*Domain=[^;]+/i, ""));
+  if (finalCookies.length) res.setHeader("set-cookie", finalCookies);
+
+  if (rawPath.startsWith("auth/")) res.setHeader("Cache-Control", "no-store");
 
   const data = Buffer.from(await upstream.arrayBuffer());
   return res.status(upstream.status).send(data);
