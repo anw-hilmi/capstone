@@ -93,6 +93,36 @@ const formatGram = (amount) =>
 const formatDateShort = (dateStr) =>
   dateStr ? String(dateStr).slice(0, 10) : "-";
 
+function mapRecapToResult(recap) {
+  if (!recap) return null;
+  let insight = recap.insight_ai || null;
+  if (typeof insight === "string") {
+    try {
+      insight = JSON.parse(insight);
+    } catch {
+      insight = null;
+    }
+  }
+
+  return {
+    forecast: {
+      tanggal: recap.tanggal ? String(recap.tanggal).slice(0, 10) : "",
+      is_academic_holiday: recap.is_academic_holiday ? 1 : 0,
+      cuaca_prediksi: recap.cuaca_prediksi || null,
+      sumber_cuaca: recap.sumber_cuaca || "tersimpan",
+      is_hujan: Boolean(recap.is_hujan),
+      bmkg_tp_sum_mm: Number(recap.bmkg_tp_sum_mm) || 0,
+      predicted_cincau_grams_raw: Number(
+        recap.predicted_grams_raw ?? recap.predicted_grams_rounded ?? 0,
+      ),
+      predicted_cincau_grams_rounded: Number(
+        recap.predicted_grams_rounded ?? 0,
+      ),
+    },
+    insight,
+  };
+}
+
 function Opsi({ label, value, onChange, options }) {
   return (
     <div className="space-y-2">
@@ -152,6 +182,26 @@ export default function Peramalan() {
       const nextRecaps = Array.isArray(res?.data) ? res.data : [];
       setRecaps(nextRecaps);
       writeJson(RECAPS_KEY, nextRecaps);
+
+      if (nextRecaps.length > 0) {
+        setForecastState((prev) => {
+          if (prev.result) return prev;
+          const targetDate = prev.tanggal || getLocalTomorrowStr();
+          const matched =
+            nextRecaps.find((r) => formatDateShort(r.tanggal) === targetDate) ||
+            nextRecaps[0];
+          const mapped = mapRecapToResult(matched);
+          if (!mapped) return prev;
+
+          const next = {
+            tanggal: mapped.forecast.tanggal || targetDate,
+            isAcademicHoliday: mapped.forecast.is_academic_holiday,
+            result: mapped,
+          };
+          writeJson(FORECAST_KEY, next);
+          return next;
+        });
+      }
     } catch (error) {
       if (!silent) {
         setRecapError(error?.message || "Gagal memuat rekap prediksi.");
