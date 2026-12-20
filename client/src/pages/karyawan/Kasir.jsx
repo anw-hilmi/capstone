@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo, useCallback } from "react";
+import { useEffect, useState, useMemo, useCallback, useRef } from "react";
 import { LuPackage } from "react-icons/lu";
 import HeaderHalaman from "../../components/HeaderHalaman";
 import FilterSearch from "../../components/FilterSearch";
@@ -9,6 +9,7 @@ import { inventoryApi, transactionApi } from "../../services/api";
 
 const SYNCED_PRODUCTS_KEY = "capcinku.synced-products.v1";
 const SHIFT_TRX_KEY = "capcinku.shift-transactions.v1";
+const AUTO_REFRESH_MS = 20_000;
 
 const SIZE_LABELS = {
   SMALL: "Kecil",
@@ -69,6 +70,14 @@ function getLocalTodayStr() {
   ].join("-");
 }
 
+function safeSetItem(key, value) {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // Abaikan error quota / pembatasan storage browser
+  }
+}
+
 function readSyncedProducts() {
   try {
     const raw = localStorage.getItem(SYNCED_PRODUCTS_KEY);
@@ -94,41 +103,54 @@ export default function Kasir() {
   const [totalActiveGram, setTotalActiveGram] = useState(null);
   const [isLoadingStock, setIsLoadingStock] = useState(true);
   const [loadError, setLoadError] = useState("");
+  const [stockError, setStockError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [cart, setCart] = useState([]);
   const [search, setSearch] = useState("");
   const [filterSize, setFilterSize] = useState("all");
 
+  const requestSeqRef = useRef(0);
+
   const loadProductsFromApi = useCallback(async ({ silent = false } = {}) => {
+    const seq = ++requestSeqRef.current;
+
     if (!silent) {
       setIsLoadingProducts(true);
       setIsLoadingStock(true);
+      setLoadError("");
     }
-    setLoadError("");
+
     try {
-      const [itemResponse, productResponse, expiryResponse] = await Promise.all(
-        [
-          inventoryApi.getItems(),
-          inventoryApi.getProducts(),
-          inventoryApi.getExpiryReport().catch((err) => {
-            console.error("Gagal ambil stok cincau:", err);
-            return null;
-          }),
-        ],
-      );
+      const [itemResponse, productResponse, expiryResult] = await Promise.all([
+        inventoryApi.getItems(),
+        inventoryApi.getProducts(),
+        inventoryApi
+          .getExpiryReport()
+          .then((data) => ({ data, error: null }))
+          .catch((err) => ({ data: null, error: err })),
+      ]);
+
+      if (seq !== requestSeqRef.current) return;
 
       const cincau = (itemResponse?.inventoryItems || []).find((item) =>
         item.name.toLowerCase().includes("cincau"),
       );
-      const multiplier = getUnitMultiplier(cincau?.unit);
 
+      if (!cincau) {
+        setProducts([]);
+        setTotalActiveGram(0);
+        setStockError("");
+        setLoadError("Bahan inventaris Cincau belum tersedia di server.");
+        safeSetItem(SYNCED_PRODUCTS_KEY, JSON.stringify([]));
+        return;
+      }
+
+      const multiplier = getUnitMultiplier(cincau.unit);
       const mappedProducts = (productResponse?.products || [])
         .map((product) => {
-          const cincauRecipe = cincau
-            ? (product.recipes || []).find(
-                (recipe) => recipe.inventoryItemId === cincau.id,
-              )
-            : (product.recipes || [])[0];
+          const cincauRecipe = (product.recipes || []).find(
+            (recipe) => recipe.inventoryItemId === cincau.id,
+          );
           const takaranGram = Math.round(
             (Number(cincauRecipe?.quantity) || 0) * multiplier,
           );
@@ -143,41 +165,37 @@ export default function Kasir() {
         })
         .filter((p) => p.isActive && p.takaranGram > 0);
 
+      setLoadError("");
       setProducts(mappedProducts);
-      localStorage.setItem(SYNCED_PRODUCTS_KEY, JSON.stringify(mappedProducts));
+      safeSetItem(SYNCED_PRODUCTS_KEY, JSON.stringify(mappedProducts));
 
-      if (expiryResponse) {
-        if (!cincau) {
-          setTotalActiveGram(0);
-        } else {
-          const todayStr = getLocalTodayStr();
-          const stockReport = (expiryResponse?.items || []).find(
-            (item) => item.inventoryItemId === cincau.id,
-          );
-          const activeGr = (stockReport?.batches || []).reduce((sum, batch) => {
-            const qty = Math.round(
-              Number(batch.quantityRemaining) * multiplier,
-            );
-            const expDate = batch.expiresAt ? batch.expiresAt.slice(0, 10) : "";
-            const isValid =
-              qty > 0 &&
-              batch.status !== "EXPIRED" &&
-              (!expDate || expDate >= todayStr);
-            return isValid ? sum + qty : sum;
-          }, 0);
-          setTotalActiveGram(activeGr);
-        }
+      if (expiryResult.error || !expiryResult.data) {
+        setStockError("Gagal memperbarui sisa stok cincau dari server.");
+      } else {
+        const stockReport = (expiryResult.data?.items || []).find(
+          (item) => item.inventoryItemId === cincau.id,
+        );
+        const activeGr = (stockReport?.batches || []).reduce((sum, batch) => {
+          const qty = Math.round(Number(batch.quantityRemaining) * multiplier);
+          const isValid = qty > 0 && batch.status !== "EXPIRED";
+          return isValid ? sum + qty : sum;
+        }, 0);
+        setStockError("");
+        setTotalActiveGram(activeGr);
       }
     } catch (error) {
+      if (seq !== requestSeqRef.current) return;
       if (!silent) {
         setLoadError(
           error?.message || "Gagal memuat katalog menu dari server.",
         );
       }
     } finally {
-      setIsLoadingStock(false);
-      if (!silent) {
-        setIsLoadingProducts(false);
+      if (seq === requestSeqRef.current) {
+        setIsLoadingStock(false);
+        if (!silent) {
+          setIsLoadingProducts(false);
+        }
       }
     }
   }, []);
@@ -185,13 +203,29 @@ export default function Kasir() {
   useEffect(() => {
     loadProductsFromApi({ silent: readSyncedProducts().length > 0 });
 
+    const refreshIfVisible = () => {
+      if (document.visibilityState === "visible") {
+        loadProductsFromApi({ silent: true });
+      }
+    };
+
     const handleStorage = (e) => {
       if (e.key === SYNCED_PRODUCTS_KEY || e.key === null) {
         setProducts(readSyncedProducts());
       }
     };
+
+    const intervalId = window.setInterval(refreshIfVisible, AUTO_REFRESH_MS);
+    window.addEventListener("focus", refreshIfVisible);
+    document.addEventListener("visibilitychange", refreshIfVisible);
     window.addEventListener("storage", handleStorage);
-    return () => window.removeEventListener("storage", handleStorage);
+
+    return () => {
+      window.clearInterval(intervalId);
+      window.removeEventListener("focus", refreshIfVisible);
+      document.removeEventListener("visibilitychange", refreshIfVisible);
+      window.removeEventListener("storage", handleStorage);
+    };
   }, [loadProductsFromApi]);
 
   const filteredProducts = useMemo(() => {
@@ -213,12 +247,23 @@ export default function Kasir() {
         ? SIZE_SECTIONS
         : SIZE_SECTIONS.filter((s) => s.key === filterSize);
 
-    return visibleSections.map((section) => ({
+    const sections = visibleSections.map((section) => ({
       ...section,
       items: filteredProducts.filter(
         (p) => normalizeSizeKey(p.size) === section.key,
       ),
     }));
+
+    if (filterSize === "all") {
+      const otherItems = filteredProducts.filter(
+        (p) => !normalizeSizeKey(p.size),
+      );
+      if (otherItems.length > 0) {
+        sections.push({ key: "OTHER", label: "Lainnya", items: otherItems });
+      }
+    }
+
+    return sections;
   }, [filteredProducts, filterSize]);
 
   const cartUsedGram = useMemo(() => {
@@ -277,6 +322,24 @@ export default function Kasir() {
   }, [cart, products]);
 
   const handleCheckout = async (payload) => {
+    const requestedGram = payload.items.reduce(
+      (sum, item) =>
+        sum + (Number(item.takaranGram) || 0) * (Number(item.qty) || 0),
+      0,
+    );
+
+    if (totalActiveGram !== null && totalActiveGram <= 0) {
+      showToast("Stok cincau sedang habis.", "error");
+      return false;
+    }
+    if (totalActiveGram !== null && requestedGram > totalActiveGram) {
+      showToast(
+        `Stok cincau tidak mencukupi (butuh ${formatGram(requestedGram)}, sisa ${formatGram(totalActiveGram)}).`,
+        "error",
+      );
+      return false;
+    }
+
     setIsSubmitting(true);
     try {
       const response = await transactionApi.create({
@@ -318,20 +381,16 @@ export default function Kasir() {
               return `${item.qty}x ${item.name}${sizeText ? ` (${sizeText})` : ""}`;
             })
             .join(", "),
-          totalGram: payload.items.reduce(
-            (sum, item) => sum + item.takaranGram * item.qty,
-            0,
-          ),
+          totalGram: requestedGram,
           method: payload.paymentMethod === "QRIS" ? "QRIS" : "TUNAI",
           total: Number(response.transaction.totalPrice) || payload.totalBill,
           recapped: false,
         };
 
-        localStorage.setItem(
-          SHIFT_TRX_KEY,
-          JSON.stringify([newRecord, ...prev]),
+        safeSetItem(SHIFT_TRX_KEY, JSON.stringify([newRecord, ...prev]));
+        window.dispatchEvent(
+          new StorageEvent("storage", { key: SHIFT_TRX_KEY }),
         );
-        window.dispatchEvent(new Event("storage"));
       }
 
       setCart([]);
@@ -367,12 +426,23 @@ export default function Kasir() {
         </div>
       </HeaderHalaman>
 
-      {loadError && (
+      {(loadError || stockError) && (
         <p
           role="alert"
           className="rounded-xl border border-danger-border bg-danger-bg px-4 py-3 text-sm text-danger-text"
         >
-          {loadError}
+          {loadError || stockError}
+        </p>
+      )}
+
+      {(isOutOfStock || isStockShort) && (
+        <p
+          role="alert"
+          className="rounded-xl border border-danger-border bg-danger-bg px-4 py-3 text-xs sm:text-sm font-medium text-danger-text"
+        >
+          {isOutOfStock
+            ? "Stok cincau habis. Tambahkan stok terlebih dahulu sebelum transaksi."
+            : `Sisa cincau tidak mencukupi untuk pesanan ini (butuh ${formatGram(cartUsedGram)}, sisa ${formatGram(totalActiveGram)}).`}
         </p>
       )}
 

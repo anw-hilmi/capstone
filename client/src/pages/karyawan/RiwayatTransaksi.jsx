@@ -6,7 +6,7 @@ import KartuStatistik, {
   GridKartuStatistik,
 } from "../../components/KartuStatistik";
 import { useToast } from "../../hooks/useToast";
-import { transactionApi } from "../../services/api";
+import { inventoryApi, transactionApi } from "../../services/api";
 
 const SHIFT_TRX_KEY = "capcinku.shift-transactions.v1";
 const SHIFT_RECAP_KEY = "capcinku.shift-recap.v1";
@@ -21,6 +21,16 @@ const SIZE_LABELS = {
 function formatSizeLabel(size) {
   if (!size || size === "-") return "";
   return SIZE_LABELS[String(size).trim().toUpperCase()] || size;
+}
+
+function getUnitMultiplier(unit) {
+  return ["kg", "kilogram"].includes(
+    String(unit || "")
+      .trim()
+      .toLowerCase(),
+  )
+    ? 1000
+    : 1;
 }
 
 function getLocalDateStr(date = new Date()) {
@@ -49,6 +59,14 @@ function formatLocalTime(rawDate) {
     minute: "2-digit",
     hour12: false,
   });
+}
+
+function safeSetItem(key, value) {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // Abaikan error quota / pembatasan storage browser
+  }
 }
 
 function readAllStoredTransactions() {
@@ -90,42 +108,146 @@ function readTodayRecap() {
   }
 }
 
-function normalizeServerTransaction(trx, localMap) {
+function buildProductCatalog(itemRes, productRes) {
+  const cincau = (itemRes?.inventoryItems || []).find((item) =>
+    String(item?.name || "")
+      .toLowerCase()
+      .includes("cincau"),
+  );
+  const multiplier = getUnitMultiplier(cincau?.unit);
+  const productMap = new Map();
+
+  for (const product of productRes?.products || []) {
+    if (product?.id === undefined || product?.id === null) continue;
+    const cincauRecipe = cincau
+      ? (product.recipes || []).find(
+          (recipe) => String(recipe.inventoryItemId) === String(cincau.id),
+        )
+      : null;
+    const gram = cincauRecipe
+      ? Math.round((Number(cincauRecipe.quantity) || 0) * multiplier)
+      : 0;
+    productMap.set(String(product.id), {
+      name: product.name,
+      size: product.size,
+      gram,
+    });
+  }
+
+  return {
+    cincauId: cincau?.id,
+    multiplier,
+    productMap,
+  };
+}
+
+function calculateItemsGram(rawItems, catalog) {
+  if (!Array.isArray(rawItems) || rawItems.length === 0) return null;
+  let total = 0;
+  let hasResolved = false;
+
+  for (const item of rawItems) {
+    const qty = Number(item.quantity ?? item.qty) || 0;
+    const directItemGram = Number(item.totalGram ?? item.cincauGram);
+    if (item.totalGram !== undefined || item.cincauGram !== undefined) {
+      if (Number.isFinite(directItemGram)) {
+        total += directItemGram;
+        hasResolved = true;
+        continue;
+      }
+    }
+
+    const productId = item.productId ?? item.product?.id;
+    const mapped =
+      productId !== undefined && productId !== null
+        ? catalog.productMap.get(String(productId))
+        : null;
+    if (mapped) {
+      total += mapped.gram * qty;
+      hasResolved = true;
+      continue;
+    }
+
+    const inlineRecipes = item.product?.recipes ?? item.recipes;
+    if (Array.isArray(inlineRecipes) && catalog.cincauId !== undefined) {
+      const cincauRecipe = inlineRecipes.find(
+        (recipe) => String(recipe.inventoryItemId) === String(catalog.cincauId),
+      );
+      if (cincauRecipe) {
+        total +=
+          Math.round(
+            (Number(cincauRecipe.quantity) || 0) * catalog.multiplier,
+          ) * qty;
+        hasResolved = true;
+      }
+    }
+  }
+
+  return hasResolved ? Math.round(total) : null;
+}
+
+function normalizeServerTransaction(trx, localMap, catalog) {
   const localMatch = localMap.get(trx.id);
   const rawDate = trx.date ?? trx.transactionDate ?? trx.createdAt;
   const rawMethod = String(
     trx.paymentMethod ?? trx.method ?? localMatch?.method ?? "CASH",
   ).toUpperCase();
   const rawItems = trx.items ?? trx.transactionItems ?? [];
+
   const builtSummary = Array.isArray(rawItems)
     ? rawItems
         .map((item) => {
           const qty = Number(item.quantity ?? item.qty) || 1;
+          const productId = item.productId ?? item.product?.id;
+          const mapped =
+            productId !== undefined && productId !== null
+              ? catalog.productMap.get(String(productId))
+              : null;
           const name =
-            item.productName ?? item.product?.name ?? item.name ?? "Menu";
-          const sizeText = formatSizeLabel(item.size ?? item.product?.size);
+            item.productName ??
+            item.product?.name ??
+            mapped?.name ??
+            item.name ??
+            "Menu";
+          const sizeText = formatSizeLabel(
+            item.size ?? item.product?.size ?? mapped?.size,
+          );
           return `${qty}x ${name}${sizeText ? ` (${sizeText})` : ""}`;
         })
         .join(", ")
     : "";
+
+  const directRaw = trx.totalCincauUsed ?? trx.totalGram ?? trx.cincauGram;
+  const directNum =
+    directRaw !== undefined && directRaw !== null ? Number(directRaw) : NaN;
+  const itemsGram = calculateItemsGram(rawItems, catalog);
+  const hasCatalog = catalog.productMap.size > 0;
+
+  const totalGram =
+    Number.isFinite(directNum) && directNum > 0
+      ? directNum
+      : itemsGram !== null
+        ? itemsGram
+        : !hasCatalog && Number.isFinite(Number(localMatch?.totalGram))
+          ? Number(localMatch.totalGram)
+          : Number.isFinite(directNum)
+            ? directNum
+            : 0;
 
   return {
     id: trx.id,
     date: toLocalDateKey(rawDate) || getLocalDateStr(),
     time: trx.time ?? localMatch?.time ?? formatLocalTime(rawDate),
     itemsSummary:
-      trx.itemsSummary ?? localMatch?.itemsSummary ?? builtSummary ?? "-",
-    totalGram:
-      Number(
-        trx.totalCincauUsed ??
-          trx.totalGram ??
-          trx.cincauGram ??
-          localMatch?.totalGram,
-      ) || 0,
+      trx.itemsSummary || builtSummary || localMatch?.itemsSummary || "-",
+    totalGram,
     method: rawMethod === "QRIS" || rawMethod === "CASHLESS" ? "QRIS" : "TUNAI",
     total:
       Number(trx.totalPrice ?? trx.total ?? trx.totalAmount ?? trx.amount) || 0,
-    recapped: Boolean(trx.recapped || trx.recap || localMatch?.recapped),
+    recapped:
+      trx.recapped !== undefined
+        ? Boolean(trx.recapped)
+        : Boolean(trx.recap || localMatch?.recapped),
   };
 }
 
@@ -165,6 +287,11 @@ export default function RiwayatTransaksi({ currentUser }) {
 
   const submitLock = useRef(false);
   const isFetchingRef = useRef(false);
+  const catalogRef = useRef({
+    cincauId: undefined,
+    multiplier: 1,
+    productMap: new Map(),
+  });
   const lastTrxSnapshotRef = useRef(JSON.stringify(readTodayTransactions()));
   const lastRecapSnapshotRef = useRef(JSON.stringify(readTodayRecap()));
 
@@ -174,10 +301,19 @@ export default function RiwayatTransaksi({ currentUser }) {
 
     try {
       const todayStr = getLocalDateStr();
-      const [trxRes, recapRes] = await Promise.all([
+      const [trxRes, recapRes, itemRes, productRes] = await Promise.all([
         transactionApi.getTransactions().catch(() => null),
         transactionApi.getRecaps().catch(() => null),
+        inventoryApi.getItems().catch(() => null),
+        inventoryApi.getProducts().catch(() => null),
       ]);
+
+      if (
+        Array.isArray(itemRes?.inventoryItems) &&
+        Array.isArray(productRes?.products)
+      ) {
+        catalogRef.current = buildProductCatalog(itemRes, productRes);
+      }
 
       const serverTransactions =
         trxRes?.transactions ??
@@ -188,7 +324,9 @@ export default function RiwayatTransaksi({ currentUser }) {
         const storedAll = readAllStoredTransactions();
         const localMap = new Map(storedAll.map((item) => [item.id, item]));
         const normalizedToday = serverTransactions
-          .map((trx) => normalizeServerTransaction(trx, localMap))
+          .map((trx) =>
+            normalizeServerTransaction(trx, localMap, catalogRef.current),
+          )
           .filter((trx) => trx.date === todayStr);
 
         const nextTrxSnapshot = JSON.stringify(normalizedToday);
@@ -197,7 +335,7 @@ export default function RiwayatTransaksi({ currentUser }) {
           const otherDays = storedAll.filter(
             (trx) => toLocalDateKey(trx.date ?? trx.createdAt) !== todayStr,
           );
-          localStorage.setItem(
+          safeSetItem(
             SHIFT_TRX_KEY,
             JSON.stringify([...normalizedToday, ...otherDays]),
           );
@@ -232,10 +370,7 @@ export default function RiwayatTransaksi({ currentUser }) {
           const nextRecapSnapshot = JSON.stringify(normalizedRecap);
           if (nextRecapSnapshot !== lastRecapSnapshotRef.current) {
             lastRecapSnapshotRef.current = nextRecapSnapshot;
-            localStorage.setItem(
-              SHIFT_RECAP_KEY,
-              JSON.stringify(normalizedRecap),
-            );
+            safeSetItem(SHIFT_RECAP_KEY, JSON.stringify(normalizedRecap));
             setSavedRecap(normalizedRecap);
             setActualCash((prev) =>
               prev === "" ? normalizedRecap.actualCash : prev,
@@ -268,6 +403,7 @@ export default function RiwayatTransaksi({ currentUser }) {
           lastTrxSnapshotRef.current = nextSnap;
           setTransactions(nextTrx);
         }
+        syncFromServer();
       }
       if (e.key === SHIFT_RECAP_KEY || e.key === null) {
         const nextRecap = readTodayRecap();
@@ -387,7 +523,7 @@ export default function RiwayatTransaksi({ currentUser }) {
       const otherDays = readAllStoredTransactions().filter(
         (trx) => toLocalDateKey(trx.date ?? trx.createdAt) !== todayStr,
       );
-      localStorage.setItem(
+      safeSetItem(
         SHIFT_TRX_KEY,
         JSON.stringify([...updatedToday, ...otherDays]),
       );
@@ -400,7 +536,7 @@ export default function RiwayatTransaksi({ currentUser }) {
         actualCash: String(cashActualNum),
         note: trimmedNote,
       };
-      localStorage.setItem(SHIFT_RECAP_KEY, JSON.stringify(recapRecord));
+      safeSetItem(SHIFT_RECAP_KEY, JSON.stringify(recapRecord));
       lastRecapSnapshotRef.current = JSON.stringify(recapRecord);
       setSavedRecap(recapRecord);
 
