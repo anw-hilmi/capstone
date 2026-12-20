@@ -2,9 +2,9 @@ import { useState, useEffect, useRef } from "react";
 import { LuX, LuChevronDown, LuLightbulb } from "react-icons/lu";
 
 const DEFAULT_TAKARAN_BY_SIZE = {
-  Kecil: 100,
-  Sedang: 150,
-  Besar: 200,
+  Kecil: 25,
+  Sedang: 50,
+  Besar: 75,
 };
 
 const VALID_SIZES = ["Kecil", "Sedang", "Besar"];
@@ -38,7 +38,7 @@ export default function ProdukModal({
   const [form, setForm] = useState({
     name: "",
     size: "Sedang",
-    takaranGram: "150",
+    takaranGram: "50",
     price: "",
     status: "Aktif",
   });
@@ -66,7 +66,7 @@ export default function ProdukModal({
         ? {
             name: initialProduct.name || "",
             size: normalizeOption(VALID_SIZES, initialProduct.size, "Sedang"),
-            takaranGram: String(initialProduct.takaranGram ?? 150),
+            takaranGram: String(initialProduct.takaranGram ?? 50),
             price:
               initialProduct.price != null ? String(initialProduct.price) : "",
             status: normalizeOption(
@@ -78,7 +78,7 @@ export default function ProdukModal({
         : {
             name: "",
             size: "Sedang",
-            takaranGram: "150",
+            takaranGram: "50",
             price: "",
             status: "Aktif",
           },
@@ -167,7 +167,7 @@ export default function ProdukModal({
         cleanName === cleanText(initialProduct.name) &&
         form.size ===
           normalizeOption(VALID_SIZES, initialProduct.size, "Sedang") &&
-        numericTakaran === Number(initialProduct.takaranGram ?? 150) &&
+        numericTakaran === Number(initialProduct.takaranGram ?? 50) &&
         numericPrice === Number(initialProduct.price) &&
         form.status ===
           normalizeOption(VALID_STATUSES, initialProduct.status, "Aktif");
