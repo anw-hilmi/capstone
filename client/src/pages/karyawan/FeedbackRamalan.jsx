@@ -159,7 +159,7 @@ function calculateItemsGram(rawItems, catalog) {
 
 function resolveTransactionGram(trx, localMap, catalog) {
   const localMatch = localMap.get(trx.id);
-  const rawItems = trx.items ?? trx.transactionItems ?? [];
+  const rawItems = trx.details ?? trx.items ?? trx.transactionItems ?? [];
   const directRaw = trx.totalCincauUsed ?? trx.totalGram ?? trx.cincauGram;
   const directNum =
     directRaw !== undefined && directRaw !== null ? Number(directRaw) : NaN;

@@ -192,7 +192,7 @@ function normalizeServerTransaction(trx, localMap, catalog) {
   const rawMethod = String(
     trx.paymentMethod ?? trx.method ?? localMatch?.method ?? "CASH",
   ).toUpperCase();
-  const rawItems = trx.items ?? trx.transactionItems ?? [];
+  const rawItems = trx.details ?? trx.items ?? trx.transactionItems ?? [];
 
   const builtSummary = Array.isArray(rawItems)
     ? rawItems
