@@ -5,6 +5,7 @@ import {
   LuTrash2,
   LuLayers,
   LuPackage,
+  LuRotateCcw,
 } from "react-icons/lu";
 import SectionHeader from "../../components/HeaderHalaman";
 import TombolInput from "../../components/Admin/TombolInput";
@@ -67,6 +68,9 @@ const readStokCache = () => {
       inventoryItem: parsed.inventoryItem ?? null,
       cincauStocks: Array.isArray(parsed.cincauStocks)
         ? parsed.cincauStocks
+        : [],
+      discardedStocks: Array.isArray(parsed.discardedStocks)
+        ? parsed.discardedStocks
         : [],
       products: Array.isArray(parsed.products) ? parsed.products : [],
     };
@@ -156,8 +160,12 @@ export default function Stok() {
   const [cincauStocks, setCincauStocks] = useState(
     () => initialCache?.cincauStocks ?? [],
   );
+  const [discardedStocks, setDiscardedStocks] = useState(
+    () => initialCache?.discardedStocks ?? [],
+  );
   const [isLoading, setIsLoading] = useState(() => !initialCache);
   const [isCreatingItem, setIsCreatingItem] = useState(false);
+  const [restoringId, setRestoringId] = useState(null);
   const [loadError, setLoadError] = useState("");
   const [refreshKey, setRefreshKey] = useState(0);
   const [activeTab, setActiveTab] = useState("stok");
@@ -212,16 +220,23 @@ export default function Stok() {
         localStorage.removeItem(STOK_CACHE_KEY);
         setInventoryItem(null);
         setCincauStocks([]);
+        setDiscardedStocks([]);
         setProducts([]);
         setLoadError("Bahan inventaris bernama Cincau belum ada di database.");
         return;
       }
 
       const multiplier = getUnitMultiplier(cincau.unit);
-      const movementResponse = await inventoryApi.getMovements({
-        inventoryItemId: cincau.id,
-        limit: 200,
-      });
+      const [movementResponse, wasteResponse] = await Promise.all([
+        inventoryApi.getMovements({
+          inventoryItemId: cincau.id,
+          limit: 200,
+        }),
+        inventoryApi.getWaste({
+          inventoryItemId: cincau.id,
+          limit: 200,
+        }),
+      ]);
 
       const stockReport = (expiryResponse?.items || []).find(
         (item) => item.inventoryItemId === cincau.id,
@@ -243,6 +258,38 @@ export default function Stok() {
         note: restockNotes.get(batch.id) || "",
         backendStatus: batch.status,
       }));
+
+      const rawWaste = Array.isArray(wasteResponse)
+        ? wasteResponse
+        : wasteResponse?.waste ||
+          wasteResponse?.items ||
+          wasteResponse?.movements ||
+          wasteResponse?.data ||
+          [];
+
+      const discarded = rawWaste
+        .filter(
+          (movement) =>
+            movement.inventoryItemId === cincau.id &&
+            !movement.restoredAt &&
+            !movement.purgedAt,
+        )
+        .map((movement) => ({
+          id: `waste-${movement.id}`,
+          movementId: movement.id,
+          entryDate: String(movement.createdAt || "").slice(0, 10),
+          expDate: "",
+          retentionExpiresAt: movement.expiresAt
+            ? String(movement.expiresAt).slice(0, 10)
+            : "",
+          remainingQty: Math.round(
+            Math.abs(Number(movement.quantity) || 0) * multiplier,
+          ),
+          note: movement.notes || "",
+          condition: "discarded",
+          canRestore: movement.canRestore ?? !movement.restoredAt,
+          daysLeft: null,
+        }));
 
       const mappedProducts = (productResponse?.products || []).map(
         (product) => {
@@ -266,6 +313,7 @@ export default function Stok() {
       const nextPayload = {
         inventoryItem: cincau,
         cincauStocks: stocks,
+        discardedStocks: discarded,
         products: mappedProducts,
       };
       const nextSnapshot = JSON.stringify(nextPayload);
@@ -282,6 +330,7 @@ export default function Stok() {
         );
         setInventoryItem(cincau);
         setCincauStocks(stocks);
+        setDiscardedStocks(discarded);
         setProducts(mappedProducts);
       }
     } catch (error) {
@@ -312,6 +361,7 @@ export default function Stok() {
           lastSnapshotRef.current = e.newValue;
           setInventoryItem(cached.inventoryItem);
           setCincauStocks(cached.cincauStocks);
+          setDiscardedStocks(cached.discardedStocks);
           setProducts(cached.products);
         }
       } else if (e.key === SYNCED_PRODUCTS_KEY) {
@@ -351,6 +401,20 @@ export default function Stok() {
       showToast(error?.message || "Gagal membuat bahan Cincau.", "error");
     } finally {
       setIsCreatingItem(false);
+    }
+  };
+
+  const handleRestoreWaste = async (item) => {
+    if (!item?.movementId) return;
+    setRestoringId(item.movementId);
+    try {
+      await inventoryApi.restoreWaste(item.movementId);
+      setRefreshKey((key) => key + 1);
+      showToast("Stok dibuang berhasil dipulihkan.");
+    } catch (error) {
+      showToast(error?.message || "Gagal memulihkan stok.", "error");
+    } finally {
+      setRestoringId(null);
     }
   };
 
@@ -397,9 +461,32 @@ export default function Stok() {
 
   const keyword = search.trim().toLowerCase();
 
-  const filteredStocks = enrichedStocks.filter((item) => {
+  const sourceStocks =
+    filterKondisi === "discarded"
+      ? discardedStocks
+          .map((s) => ({
+            ...s,
+            relativeDay: s.entryDate
+              ? getRelativeDayLabel(s.entryDate, todayStr)
+              : "-",
+            daysLeft: s.retentionExpiresAt
+              ? diffDays(todayStr, s.retentionExpiresAt)
+              : null,
+          }))
+          .sort(
+            (a, b) =>
+              b.entryDate.localeCompare(a.entryDate) ||
+              Number(b.movementId || 0) - Number(a.movementId || 0),
+          )
+      : enrichedStocks;
+
+  const filteredStocks = sourceStocks.filter((item) => {
     if (item.remainingQty <= 0) return false;
-    if (filterKondisi !== "all" && item.condition !== filterKondisi) {
+    if (
+      filterKondisi !== "all" &&
+      filterKondisi !== "discarded" &&
+      item.condition !== filterKondisi
+    ) {
       return false;
     }
 
@@ -409,6 +496,7 @@ export default function Stok() {
         item.relativeDay,
         formatDateID(item.entryDate),
         formatDateID(item.expDate),
+        formatDateID(item.retentionExpiresAt),
         `${item.remainingQty} gr`,
         formatGram(item.remainingQty),
         item.note,
@@ -561,6 +649,13 @@ export default function Stok() {
   };
 
   const renderStatusBadge = (item) => {
+    if (item.condition === "discarded") {
+      return (
+        <span className="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-bold bg-surface-muted text-slate-600">
+          Dibuang
+        </span>
+      );
+    }
     if (item.condition === "expired") {
       return (
         <span className="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-bold bg-danger-bg text-danger-text">
@@ -633,31 +728,53 @@ export default function Stok() {
     </span>
   );
 
-  const renderAksiButtons = (item) => (
-    <div className="inline-flex items-center justify-end gap-1.5">
-      <button
-        type="button"
-        onClick={() => setEditModal({ open: true, stockItem: item })}
-        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white border border-border-main hover:bg-surface-card-hover text-slate-700 transition cursor-pointer"
-      >
-        <LuPencil className="w-3.5 h-3.5 shrink-0" />
-        <span>Edit</span>
-      </button>
-      <button
-        type="button"
-        onClick={() => setHapusModal({ open: true, stockItem: item })}
-        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-danger-bg border border-danger-border hover:bg-danger-bg-hover text-danger-text transition cursor-pointer"
-      >
-        <LuTrash2 className="w-3.5 h-3.5 shrink-0" />
-        <span>Buang</span>
-      </button>
-    </div>
-  );
+  const renderAksiButtons = (item) => {
+    if (item.condition === "discarded") {
+      if (!item.canRestore) {
+        return <span className="text-xs text-slate-400">Sudah dipulihkan</span>;
+      }
+      const isRestoring = restoringId === item.movementId;
+      return (
+        <button
+          type="button"
+          disabled={isRestoring}
+          onClick={() => handleRestoreWaste(item)}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-badge-tunai-bg border border-border-main hover:bg-surface-card-hover disabled:opacity-60 text-badge-tunai-text transition cursor-pointer"
+        >
+          <LuRotateCcw
+            className={`w-3.5 h-3.5 shrink-0 ${isRestoring ? "animate-spin" : ""}`}
+          />
+          <span>{isRestoring ? "Memulihkan..." : "Pulihkan"}</span>
+        </button>
+      );
+    }
+
+    return (
+      <div className="inline-flex items-center justify-end gap-1.5">
+        <button
+          type="button"
+          onClick={() => setEditModal({ open: true, stockItem: item })}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white border border-border-main hover:bg-surface-card-hover text-slate-700 transition cursor-pointer"
+        >
+          <LuPencil className="w-3.5 h-3.5 shrink-0" />
+          <span>Edit</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setHapusModal({ open: true, stockItem: item })}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-danger-bg border border-danger-border hover:bg-danger-bg-hover text-danger-text transition cursor-pointer"
+        >
+          <LuTrash2 className="w-3.5 h-3.5 shrink-0" />
+          <span>Buang</span>
+        </button>
+      </div>
+    );
+  };
 
   const stokHeaders = [
     "Waktu Masuk",
     "Sisa Stok",
-    "Kedaluwarsa",
+    filterKondisi === "discarded" ? "Batas Pulih" : "Kedaluwarsa",
     "Status",
     "Aksi",
   ];
@@ -769,9 +886,10 @@ export default function Stok() {
                 onChange: setFilterKondisi,
                 options: [
                   { value: "all", label: "Semua Status" },
-                  { value: "yesterday", label: "Sisa Kemarin" },
                   { value: "today", label: "Stok Hari Ini" },
+                  { value: "yesterday", label: "Sisa Kemarin" },
                   { value: "expired", label: "Kedaluwarsa" },
+                  { value: "discarded", label: "Dibuang" },
                 ],
               },
             ]}
@@ -798,17 +916,34 @@ export default function Stok() {
                     ? "text-danger-primary"
                     : item.condition === "yesterday"
                       ? "text-badge-warning-text"
-                      : "text-brand-primary",
+                      : item.condition === "discarded"
+                        ? "text-slate-600"
+                        : "text-brand-primary",
               },
               details: [
                 {
-                  label: "Kedaluwarsa",
-                  value: (
-                    <>
-                      {formatDateID(item.expDate)} (
-                      {renderExpSubLabel(item.daysLeft)})
-                    </>
-                  ),
+                  label:
+                    item.condition === "discarded"
+                      ? "Batas Pulih"
+                      : "Kedaluwarsa",
+                  value:
+                    item.condition === "discarded" ? (
+                      item.retentionExpiresAt ? (
+                        <>
+                          {formatDateID(item.retentionExpiresAt)}
+                          {item.daysLeft !== null && item.daysLeft >= 0
+                            ? ` (${item.daysLeft} hari)`
+                            : ""}
+                        </>
+                      ) : (
+                        "-"
+                      )
+                    ) : (
+                      <>
+                        {formatDateID(item.expDate)} (
+                        {renderExpSubLabel(item.daysLeft)})
+                      </>
+                    ),
                 },
                 {
                   label: "Catatan",
@@ -837,12 +972,31 @@ export default function Stok() {
                   </span>
                 </Td>
                 <Td>
-                  <div className="text-xs font-semibold text-slate-800">
-                    {formatDateID(item.expDate)}
-                  </div>
-                  <div className="mt-0.5">
-                    {renderExpSubLabel(item.daysLeft)}
-                  </div>
+                  {item.condition === "discarded" ? (
+                    item.retentionExpiresAt ? (
+                      <>
+                        <div className="text-xs font-semibold text-slate-800">
+                          {formatDateID(item.retentionExpiresAt)}
+                        </div>
+                        <div className="text-xs text-slate-500 mt-0.5">
+                          {item.daysLeft !== null && item.daysLeft >= 0
+                            ? `Sisa ${item.daysLeft} hari`
+                            : "Kedaluwarsa"}
+                        </div>
+                      </>
+                    ) : (
+                      <span className="text-xs text-slate-400">-</span>
+                    )
+                  ) : (
+                    <>
+                      <div className="text-xs font-semibold text-slate-800">
+                        {formatDateID(item.expDate)}
+                      </div>
+                      <div className="mt-0.5">
+                        {renderExpSubLabel(item.daysLeft)}
+                      </div>
+                    </>
+                  )}
                 </Td>
                 <Td>{renderStatusBadge(item)}</Td>
                 <Td className="text-right">{renderAksiButtons(item)}</Td>

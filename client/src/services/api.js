@@ -238,9 +238,11 @@ export const inventoryApi = {
     const qs = new URLSearchParams(params).toString();
     return apiRequest(`/api/inventory/movements${qs ? `?${qs}` : ""}`);
   },
-  getWaste() {
-    return apiRequest("/api/inventory/waste");
+  getWaste(params = {}) {
+    const qs = new URLSearchParams(params).toString();
+    return apiRequest(`/api/inventory/waste${qs ? `?${qs}` : ""}`);
   },
+
   restoreWaste(movementId, body = {}) {
     return apiRequest(`/api/inventory/waste/${movementId}/restore`, {
       method: "POST",
