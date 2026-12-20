@@ -1,7 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
-import { LuSparkles, LuRefreshCw } from "react-icons/lu";
+import {
+  LuSparkles,
+  LuRefreshCw,
+  LuLayoutDashboard,
+  LuExternalLink,
+} from "react-icons/lu";
 import HeaderHalaman from "../../components/HeaderHalaman";
 import Tabel, { Td } from "../../components/Tabel";
+import DashboardStreamlitModal from "../../components/Admin/DashboardStreamlitModal";
 import { useToast } from "../../hooks/useToast";
 import { inventoryApi } from "../../services/api";
 import { forecastApi } from "../../services/forecastApi";
@@ -10,6 +16,8 @@ const FORECAST_KEY = "capcinku.forecast.v1";
 const FEEDBACK_KEY = "capcinku.forecast-feedback.v1";
 const RECAPS_KEY = "capcinku.forecast-recaps.v1";
 const AUTO_REFRESH_MS = 30000;
+const STREAMLIT_DASHBOARD_URL =
+  "https://capcin-asweger-dashboard-model.streamlit.app/";
 
 function getLocalTodayStr() {
   const now = new Date();
@@ -183,6 +191,7 @@ export default function Peramalan() {
     () => readSavedRecaps().length === 0,
   );
   const [recapError, setRecapError] = useState("");
+  const [isDashboardModalOpen, setIsDashboardModalOpen] = useState(false);
 
   const { tanggal, isAcademicHoliday, result } = forecastState;
   const forecast = result?.forecast || null;
@@ -599,6 +608,19 @@ export default function Peramalan() {
         )}
       </div>
 
+      {/* Tombol Pop-up Dashboard Penjualan & Prediksi Stok */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <button
+          type="button"
+          onClick={() => setIsDashboardModalOpen(true)}
+          className="inline-flex items-center gap-2 rounded-xl bg-brand-cta px-4 py-2.5 text-xs sm:text-sm font-bold text-white shadow-2xs transition hover:bg-brand-cta-hover active:scale-[0.99] cursor-pointer"
+        >
+          <LuLayoutDashboard className="h-4 w-4 shrink-0" />
+          <span>Dashboard Penjualan &amp; Prediksi Stok</span>
+          <LuExternalLink className="h-3.5 w-3.5 shrink-0" />
+        </button>
+      </div>
+
       {/* Tabel Rekap Prediksi */}
       <div className="space-y-3">
         <div className="flex items-center justify-between gap-2">
@@ -679,6 +701,12 @@ export default function Peramalan() {
           })}
         />
       </div>
+
+      <DashboardStreamlitModal
+        isOpen={isDashboardModalOpen}
+        onClose={() => setIsDashboardModalOpen(false)}
+        url={STREAMLIT_DASHBOARD_URL}
+      />
     </section>
   );
 }

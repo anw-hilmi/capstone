@@ -50,3 +50,12 @@
   --color-surface-muted: #d3dce4;
   --color-border-main: #b8c5d1;
 }
+
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
