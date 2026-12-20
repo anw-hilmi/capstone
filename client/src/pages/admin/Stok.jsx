@@ -46,15 +46,15 @@ function resolveSizeLabel(product, takaranGram) {
     .toUpperCase();
   if (SIZE_LABELS[apiSize]) return SIZE_LABELS[apiSize];
   if (!takaranGram) return "-";
-  if (takaranGram <= 100) return "Kecil";
-  if (takaranGram <= 150) return "Sedang";
+  if (takaranGram <= 25) return "Kecil";
+  if (takaranGram <= 50) return "Sedang";
   return "Besar";
 }
 
 function resolveApiSize(sizeLabel, takaranGram) {
   if (sizeLabel && SIZE_TO_API[sizeLabel]) return SIZE_TO_API[sizeLabel];
-  if (takaranGram <= 100) return "SMALL";
-  if (takaranGram <= 150) return "MEDIUM";
+  if (takaranGram <= 25) return "SMALL";
+  if (takaranGram <= 50) return "MEDIUM";
   return "LARGE";
 }
 
