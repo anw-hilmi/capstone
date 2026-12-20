@@ -23,7 +23,7 @@ import { inventoryApi } from "../../services/api";
 
 const SYNCED_PRODUCTS_KEY = "capcinku.synced-products.v1";
 const STOK_CACHE_KEY = "capcinku.stok-inventory-cache.v1";
-const AUTO_REFRESH_INTERVAL_MS = 20_000;
+const AUTO_REFRESH_INTERVAL_MS = 10_000;
 
 const SIZE_LABELS = {
   SMALL: "Kecil",

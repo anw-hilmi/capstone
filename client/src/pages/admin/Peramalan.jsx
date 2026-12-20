@@ -15,7 +15,7 @@ import { forecastApi } from "../../services/forecastApi";
 const FORECAST_KEY = "capcinku.forecast.v1";
 const FEEDBACK_KEY = "capcinku.forecast-feedback.v1";
 const RECAPS_KEY = "capcinku.forecast-recaps.v1";
-const AUTO_REFRESH_MS = 30000;
+const AUTO_REFRESH_MS = 10_000;
 const STREAMLIT_DASHBOARD_URL =
   "https://capcin-asweger-dashboard-model.streamlit.app/";
 

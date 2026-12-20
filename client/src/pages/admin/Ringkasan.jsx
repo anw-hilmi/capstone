@@ -21,7 +21,7 @@ const SHIFT_RECAP_KEY = "capcinku.shift-recap.v1";
 const FORECAST_KEY = "capcinku.forecast.v1";
 const STOK_CACHE_KEY = "capcinku.stok-inventory-cache.v1";
 const RINGKASAN_CACHE_KEY = "capcinku.ringkasan-cache.v1";
-const AUTO_REFRESH_INTERVAL_MS = 20_000;
+const AUTO_REFRESH_INTERVAL_MS = 10_000;
 
 function getLocalDateStr(date = new Date()) {
   return [

@@ -9,7 +9,7 @@ import { inventoryApi, transactionApi } from "../../services/api";
 
 const SYNCED_PRODUCTS_KEY = "capcinku.synced-products.v1";
 const SHIFT_TRX_KEY = "capcinku.shift-transactions.v1";
-const AUTO_REFRESH_MS = 20_000;
+const AUTO_REFRESH_MS = 10_000;
 
 const SIZE_LABELS = {
   SMALL: "Kecil",

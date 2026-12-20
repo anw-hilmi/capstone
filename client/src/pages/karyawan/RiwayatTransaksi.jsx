@@ -10,7 +10,7 @@ import { inventoryApi, transactionApi } from "../../services/api";
 
 const SHIFT_TRX_KEY = "capcinku.shift-transactions.v1";
 const SHIFT_RECAP_KEY = "capcinku.shift-recap.v1";
-const AUTO_REFRESH_INTERVAL_MS = 20_000;
+const AUTO_REFRESH_INTERVAL_MS = 10_000;
 
 const SIZE_LABELS = {
   SMALL: "Kecil",
