@@ -552,12 +552,7 @@ export default function Stok() {
     }
   };
 
-  const handleSaveEditStok = async ({
-    stockId,
-    remainingQty,
-    expDate,
-    note,
-  }) => {
+  const handleSaveEditStok = async ({ stockId, remainingQty, expDate }) => {
     if (!inventoryItem) return "Bahan cincau belum tersedia di server.";
     const multiplier = getUnitMultiplier(inventoryItem.unit);
     const payload = {
@@ -565,7 +560,6 @@ export default function Stok() {
       expiresAt: expDate
         ? new Date(`${expDate}T23:59:59.999Z`).toISOString()
         : null,
-      notes: note?.trim() || null,
     };
 
     try {

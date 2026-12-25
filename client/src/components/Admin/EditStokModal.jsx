@@ -26,7 +26,6 @@ export default function EditStokModal({
   const [form, setForm] = useState({
     remainingQty: "",
     expDate: "",
-    note: "",
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState("");
@@ -47,7 +46,6 @@ export default function EditStokModal({
     setForm({
       remainingQty: String(stockItem.remainingQty ?? ""),
       expDate: String(stockItem.expDate || "").slice(0, 10),
-      note: stockItem.note || "",
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, stockItem?.id]);
@@ -97,12 +95,10 @@ export default function EditStokModal({
       return;
     }
 
-    const cleanNote = form.note.trim().slice(0, 255);
     const initialExpDate = String(stockItem.expDate || "").slice(0, 10);
     const isUnchanged =
       qtyNum === Number(stockItem.remainingQty) &&
-      cleanExpDate === initialExpDate &&
-      cleanNote === (stockItem.note || "").trim();
+      cleanExpDate === initialExpDate;
 
     if (isUnchanged) {
       onClose();
@@ -117,7 +113,6 @@ export default function EditStokModal({
         stockId: stockItem.id,
         remainingQty: qtyNum,
         expDate: cleanExpDate,
-        note: cleanNote,
       });
       if (saveError) setError(String(saveError));
     } catch (err) {
@@ -221,25 +216,6 @@ export default function EditStokModal({
                   className="w-full text-xs font-medium text-slate-800 bg-white border border-border-main rounded-lg py-2.5 px-3 focus:outline-none focus:ring-1 focus:ring-brand-primary focus:border-brand-primary disabled:bg-surface-muted"
                 />
               </div>
-            </div>
-
-            <div>
-              <label
-                htmlFor="edit-note-input"
-                className="block text-xs font-semibold text-slate-700 mb-1.5"
-              >
-                Catatan (Opsional)
-              </label>
-              <input
-                id="edit-note-input"
-                type="text"
-                maxLength={255}
-                disabled={isSubmitting}
-                value={form.note}
-                onChange={(e) => updateField("note", e.target.value)}
-                placeholder="Contoh: Kiriman cincau segar pagi"
-                className="w-full text-xs text-slate-700 placeholder-slate-400 bg-white border border-border-main rounded-lg py-2.5 px-3 focus:outline-none focus:ring-1 focus:ring-brand-primary focus:border-brand-primary disabled:bg-surface-muted"
-              />
             </div>
 
             <div className="flex items-center justify-end gap-2.5 pt-4">

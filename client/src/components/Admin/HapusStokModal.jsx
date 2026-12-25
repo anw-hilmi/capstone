@@ -198,8 +198,8 @@ export default function HapusStokModal({
             <div className="flex items-start gap-2.5 p-3 rounded-xl bg-surface-muted border border-border-main text-xs text-slate-600">
               <LuInfo className="w-4 h-4 text-slate-500 shrink-0 mt-0.5" />
               <span>
-                Pembuangan ini akan dicatat di riwayat mutasi stok dan tidak
-                dapat dipulihkan dari aplikasi.
+                Pembuangan ini akan dicatat di riwayat mutasi stok dan masih
+                dapat dipulihkan melalui filter Dibuang dalam 30 hari.
               </span>
             </div>
 
